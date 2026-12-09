@@ -12,6 +12,7 @@ import { RoomTop } from "../components/RoomTop";
 import { ANSWER_PENDING_TIMEOUT_MS, canPickAnswer } from "../lib/answerLock";
 import { buildInviteLink } from "../lib/invite";
 import { DrawGame, DrawResults } from "./DrawScreens";
+import { DateGame, DateResults } from "./DateScreens";
 import { FrekansGame, FrekansResults } from "./FrekansScreens";
 
 type Props = {
@@ -23,6 +24,9 @@ type Props = {
   onAnswerText: (text: string) => void;
   onJudge: (correct: boolean) => void;
   onSubmitDrawing: (image: string) => void;
+  onBid: (amount: number) => void;
+  onPass: () => void;
+  onRate: (score: number) => void;
   onSetGame: (gameId: GameId) => void;
   onSetMode: (mode: GameMode) => void;
   onAgain: () => void;
@@ -706,6 +710,9 @@ export function RoomScreen({
   onAnswerText,
   onJudge,
   onSubmitDrawing,
+  onBid,
+  onPass,
+  onRate,
   onSetGame,
   onSetMode,
   onAgain,
@@ -715,6 +722,20 @@ export function RoomScreen({
   unreadChat,
 }: Props) {
   if (state.phase === "playing" || state.phase === "reveal") {
+    if (state.selectedGame === "date") {
+      return (
+        <DateGame
+          state={state}
+          playerId={playerId}
+          online={online}
+          onLeave={onLeave}
+          onBid={onBid}
+          onPass={onPass}
+          onOpenChat={onOpenChat}
+          unreadChat={unreadChat}
+        />
+      );
+    }
     if (state.selectedGame === "draw") {
       return (
         <DrawGame
@@ -760,6 +781,21 @@ export function RoomScreen({
   }
 
   if (state.phase === "results") {
+    if (state.selectedGame === "date") {
+      return (
+        <DateResults
+          state={state}
+          playerId={playerId}
+          online={online}
+          onLeave={onLeave}
+          onAgain={onAgain}
+          onLobby={onLobby}
+          onRate={onRate}
+          onOpenChat={onOpenChat}
+          unreadChat={unreadChat}
+        />
+      );
+    }
     if (state.selectedGame === "draw") {
       return (
         <DrawResults
@@ -999,6 +1035,36 @@ export function RoomScreen({
                       : "Oda sahibi seçecek"}
                 </span>
               </button>
+
+              <button
+                type="button"
+                className={`room-game ${
+                  selectedGame === "date" ? "is-selected" : ""
+                }`}
+                aria-pressed={selectedGame === "date"}
+                onClick={() => onSetGame("date")}
+                disabled={!isHost || !online}
+              >
+                <span className="room-game__tag">
+                  {selectedGame === "date"
+                    ? "seçildi ✓"
+                    : isHost
+                      ? "oynanabilir"
+                      : "oda sahibi seçecek"}
+                </span>
+                <span className="room-game__emoji" aria-hidden="true">
+                  🎟️
+                </span>
+                <strong>20 TL'ye Randevu</strong>
+                <small>20 TL bütçeyle randevu kartlarını toplayın</small>
+                <span className="room-game__cta">
+                  {selectedGame === "date"
+                    ? "Seçildi"
+                    : isHost
+                      ? "Bu oyunu seç"
+                      : "Oda sahibi seçecek"}
+                </span>
+              </button>
             </div>
 
             {!selectedGame && (
@@ -1039,33 +1105,39 @@ export function RoomScreen({
           <section className="game-cta game-cta--ready">
             <div className="game-cta__copy">
               <span className="game-cta__badge">
-                {selectedGame === "draw"
-                  ? "oyun 04 · aynı anda çiz"
-                  : selectedGame === "kim-daha"
-                    ? "oyun 03 · kim daha"
-                    : selectedGame === "frekans"
-                      ? "oyun 02 · frekans"
-                      : `oyun 01 · ${modeLabel(state.mode).toLowerCase()}`}
+                {selectedGame === "date"
+                  ? "oyun 05 · 20 tl'ye randevu"
+                  : selectedGame === "draw"
+                    ? "oyun 04 · aynı anda çiz"
+                    : selectedGame === "kim-daha"
+                      ? "oyun 03 · kim daha"
+                      : selectedGame === "frekans"
+                        ? "oyun 02 · frekans"
+                        : `oyun 01 · ${modeLabel(state.mode).toLowerCase()}`}
               </span>
               <h2>
-                {selectedGame === "draw"
-                  ? "Aynı Anda Çiz"
-                  : selectedGame === "kim-daha"
-                    ? "Kim Daha?"
-                    : selectedGame === "frekans"
-                      ? "Frekans"
-                      : "Beni Ne Kadar Tanıyorsun?"}
+                {selectedGame === "date"
+                  ? "20 TL'ye Randevu"
+                  : selectedGame === "draw"
+                    ? "Aynı Anda Çiz"
+                    : selectedGame === "kim-daha"
+                      ? "Kim Daha?"
+                      : selectedGame === "frekans"
+                        ? "Frekans"
+                        : "Beni Ne Kadar Tanıyorsun?"}
               </h2>
               <p>
-                {selectedGame === "draw"
-                  ? "Üç kelime, 60 saniye, iki çizim. Aynı kelimeyi aynı anda çizin; sonra çizimleri alt alta görün. Kazanan yok, kahkaha var."
-                  : selectedGame === "kim-daha"
-                    ? "İkinizden birini seçin; aynı kişiyi seçerseniz uyum artar. Sonunda hangi konularda ayrıştığınızı görün."
-                    : selectedGame === "frekans"
-                      ? "Aynı soruya ikiniz de gizli cevap verin. Aynı cevabı seçerseniz uyum artar; sonunda nerede ayrıştığınızı görün."
-                      : state.mode === "test"
-                        ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
-                        : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
+                {selectedGame === "date"
+                  ? "20 TL bütçeyle 10 randevu kartını açık artırmayla toplayın; sonunda planlarınızı birbirinize puanlayın."
+                  : selectedGame === "draw"
+                    ? "Üç kelime, 60 saniye, iki çizim. Aynı kelimeyi aynı anda çizin; sonra çizimleri alt alta görün. Kazanan yok, kahkaha var."
+                    : selectedGame === "kim-daha"
+                      ? "İkinizden birini seçin; aynı kişiyi seçerseniz uyum artar. Sonunda hangi konularda ayrıştığınızı görün."
+                      : selectedGame === "frekans"
+                        ? "Aynı soruya ikiniz de gizli cevap verin. Aynı cevabı seçerseniz uyum artar; sonunda nerede ayrıştığınızı görün."
+                        : state.mode === "test"
+                          ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
+                          : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
               </p>
             </div>
             <div className="game-cta__action">
@@ -1075,13 +1147,15 @@ export function RoomScreen({
                 onClick={onStart}
                 disabled={!online}
               >
-                {selectedGame === "draw"
-                  ? "Çizmeye başla 🎨"
-                  : selectedGame === "kim-daha"
-                    ? "Kim Daha? ile başla 💘"
-                    : selectedGame === "frekans"
-                      ? "Frekans ile başla 📻"
-                      : `${modeLabel(state.mode)} modunda başla 💌`}
+                {selectedGame === "date"
+                  ? "Açık artırmayı başlat 🎟️"
+                  : selectedGame === "draw"
+                    ? "Çizmeye başla 🎨"
+                    : selectedGame === "kim-daha"
+                      ? "Kim Daha? ile başla 💘"
+                      : selectedGame === "frekans"
+                        ? "Frekans ile başla 📻"
+                        : `${modeLabel(state.mode)} modunda başla 💌`}
               </button>
             </div>
           </section>

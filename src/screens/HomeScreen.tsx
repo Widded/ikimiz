@@ -299,6 +299,20 @@ export function HomeScreen({
                 Odayı kur →
               </a>
             </article>
+            <article className="game-card game-card--live">
+              <span className="game-card__tag">şimdi oynanabilir</span>
+              <div className="game-card__emoji" aria-hidden="true">
+                🎟️
+              </div>
+              <h3>20 TL'ye Randevu</h3>
+              <p>
+                20 TL bütçeyle randevu kartlarını toplayın; planlarınızı
+                puanlayın.
+              </p>
+              <a className="game-card__link" href="#oyna">
+                Odayı kur →
+              </a>
+            </article>
           </div>
         </section>
       </main>

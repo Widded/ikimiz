@@ -250,6 +250,18 @@ export default function App() {
     socket.emit("draw:submit", { image });
   }
 
+  function placeBid(amount: number) {
+    socket.emit("date:bid", { amount });
+  }
+
+  function passBid() {
+    socket.emit("date:pass");
+  }
+
+  function rateDate(score: number) {
+    socket.emit("date:rate", { score });
+  }
+
   function playAgain() {
     socket.emit("game:again");
   }
@@ -297,6 +309,9 @@ export default function App() {
             onAnswerText={answerText}
             onJudge={judgeAnswer}
             onSubmitDrawing={submitDrawing}
+            onBid={placeBid}
+            onPass={passBid}
+            onRate={rateDate}
             onSetGame={setGame}
             onSetMode={setGameMode}
             onAgain={playAgain}
