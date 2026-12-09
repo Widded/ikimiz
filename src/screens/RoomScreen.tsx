@@ -795,7 +795,7 @@ export function RoomScreen({
                 onClick={onStart}
                 disabled={!online}
               >
-                {modeLabel(state.mode)} ile başla 💌
+                {modeLabel(state.mode)} modunda başla 💌
               </button>
             ) : (
               <span className="game-cta__wait">Aşkın gelince başlayabilirsiniz</span>
