@@ -7,6 +7,7 @@ import type { ClientToServerEvents, ServerToClientEvents } from "../shared/types
 import { GameError } from "../shared/errors";
 import { FREKANS_QUESTIONS } from "./frekansQuestions";
 import { resolveClientIp } from "./ip";
+import { KIM_DAHA_QUESTIONS } from "./kimDahaQuestions";
 import { QUESTIONS } from "./questions";
 import { createRateLimiter } from "./rateLimit";
 import { RoomEngine } from "./roomEngine";
@@ -50,6 +51,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   const engine = new RoomEngine(QUESTIONS, {
     revealDelayMs: options.revealDelayMs,
     frekansQuestions: FREKANS_QUESTIONS,
+    kimDahaQuestions: KIM_DAHA_QUESTIONS,
     frekansRoundMs: options.frekansRoundMs,
     onAutoAdvance: (code) => broadcast(code),
   });

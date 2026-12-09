@@ -8,12 +8,12 @@ export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
 export type GameMode = "test" | "classic";
-export type GameId = "know-me" | "frekans";
+export type GameId = "know-me" | "frekans" | "kim-daha";
 
 export type Question = {
   id: string;
   text: string;
-  options: readonly [string, string, string, string];
+  options: readonly string[];
 };
 
 export type PublicPlayer = {
@@ -48,7 +48,13 @@ export type FrekansReveal = {
   matched: boolean;
 };
 
-export type Reveal = TestReveal | ClassicReveal | FrekansReveal;
+export type KimDahaReveal = {
+  mode: "kim-daha";
+  answers: Record<string, number>;
+  matched: boolean;
+};
+
+export type Reveal = TestReveal | ClassicReveal | FrekansReveal | KimDahaReveal;
 
 export type FrekansRoundResult = {
   question: Question;

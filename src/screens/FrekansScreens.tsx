@@ -54,8 +54,17 @@ export function FrekansGame({
   const [selected, setSelected] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const question = state.question;
-  const reveal = state.reveal?.mode === "frekans" ? state.reveal : null;
+  const isKimDaha = state.selectedGame === "kim-daha";
+  const gameLabel = isKimDaha ? "Kim Daha?" : "Frekans";
+  const reveal =
+    state.reveal?.mode === "frekans" || state.reveal?.mode === "kim-daha"
+      ? state.reveal
+      : null;
   const summary = state.frekansSummary;
+  const optionLabel = (index: number) =>
+    isKimDaha
+      ? (state.players[index]?.name ?? "—")
+      : (question?.options[index] ?? "—");
   const hasAnswered = state.answeredPlayerIds.includes(playerId);
   const you = state.players.find((player) => player.id === playerId);
   const partner = state.players.find((player) => player.id !== playerId);
@@ -121,9 +130,9 @@ export function FrekansGame({
         <p className="sr-only" aria-live="polite">
           {reveal
             ? reveal.matched
-              ? "Aynı cevabı seçtiniz. Uyum bir arttı."
-              : "Farklı cevaplar seçtiniz."
-            : `Frekans, soru ${round} / ${TOTAL_ROUNDS}.`}
+              ? `Aynı ${isKimDaha ? "kişiyi" : "cevabı"} seçtiniz. Uyum bir arttı.`
+              : `Farklı ${isKimDaha ? "kişileri" : "cevapları"} seçtiniz.`
+            : `${gameLabel}, soru ${round} / ${TOTAL_ROUNDS}.`}
         </p>
 
         <section className="frekans-scorebar" aria-label="Uyum durumu">
@@ -165,16 +174,24 @@ export function FrekansGame({
             </div>
           )}
 
-          <p className="question-card__turn">frekans · ikiniz de cevaplayın</p>
+          <p className="question-card__turn">
+            {isKimDaha ? "kim daha" : "frekans"} · ikiniz de cevaplayın
+          </p>
           <h1 id="frekans-question" className="question-card__question">
             {question.text}
           </h1>
           <p className="question-card__hint">
             {reveal
               ? reveal.matched
-                ? "Aynı frekanstasınız! İkiniz de aynı cevabı seçtiniz. 💞"
-                : "Bu soruda ayrıştınız. Farklı cevaplar da frekansın bir parçası. 💔"
-              : "Süre bitene kadar cevabını değiştirebilirsin. Aynı cevap uyum +1."}
+                ? isKimDaha
+                  ? "Aynı kişiyi seçtiniz! Uyum +1. 💞"
+                  : "Aynı frekanstasınız! İkiniz de aynı cevabı seçtiniz. 💞"
+                : isKimDaha
+                  ? "Bu soruda farklı kişileri seçtiniz. 💔"
+                  : "Bu soruda ayrıştınız. Farklı cevaplar da frekansın bir parçası. 💔"
+              : isKimDaha
+                ? "Süre bitene kadar seçimini değiştirebilirsin. Aynı kişiyi seçerseniz uyum +1."
+                : "Süre bitene kadar cevabını değiştirebilirsin. Aynı cevap uyum +1."}
           </p>
 
           {!reveal && state.roundEndsAt !== null && (
@@ -191,7 +208,7 @@ export function FrekansGame({
           )}
 
           <div className="option-grid">
-            {question.options.map((option, index) => {
+            {question.options.map((_option, index) => {
               const yourAnswer = reveal ? reveal.answers[playerId] : selected;
               const partnerAnswer = reveal ? reveal.answers[partner?.id ?? ""] : null;
               const isOwn = yourAnswer === index;
@@ -209,7 +226,7 @@ export function FrekansGame({
 
               return (
                 <button
-                  key={option}
+                  key={`${question.id}-${index}`}
                   type="button"
                   className={classes}
                   disabled={!pickable}
@@ -222,7 +239,7 @@ export function FrekansGame({
                   <span className="option__key" aria-hidden="true">
                     {String.fromCharCode(65 + index)}
                   </span>
-                  <span className="option__label">{option}</span>
+                  <span className="option__label">{optionLabel(index)}</span>
                   {reveal && (isOwn || isPartner) && (
                     <span className="option__tag">
                       {isMatch
@@ -268,14 +285,39 @@ export function FrekansGame({
         <p className="game-footnote">
           {reveal
             ? "Sıradaki soru geliyor…"
-            : "Aynı cevap = +1 uyum. Cevaplar ikiniz de seçene kadar gizli 💞"}
+            : `Aynı ${isKimDaha ? "kişi" : "cevap"} = +1 uyum. Cevaplar ikiniz de seçene kadar gizli 💞`}
         </p>
       </main>
     </div>
   );
 }
 
-function resultTier(percent: number) {
+function resultTier(percent: number, isKimDaha: boolean) {
+  if (isKimDaha) {
+    if (percent === 100) {
+      return {
+        title: "Her konuda aynı kişiyi seçtiniz.",
+        line: "Altı sorunun altısı da aynı. Zevkleriniz el ele. 💞",
+      };
+    }
+    if (percent >= 67) {
+      return {
+        title: "Çoğunlukla aynı kişiyi seçtiniz.",
+        line: "Ufak tefek farklar var; ama bakışınız çok yakın. 💗",
+      };
+    }
+    if (percent >= 34) {
+      return {
+        title: "Arada tatlı farklar var.",
+        line: "Bazı konularda ayrıştınız; bu da ilişkinin rengi. 💌",
+      };
+    }
+    return {
+      title: "İki farklı bakış, tek ilişki.",
+      line: "Neredeyse her konuda ayrıştınız; birbirinizi şaşırtmaya devam. ☕",
+    };
+  }
+
   if (percent === 100) {
     return {
       title: "Aynı frekansta titreşiyorsunuz.",
@@ -314,12 +356,23 @@ export function FrekansResults({
   const matched = summary?.matched ?? 0;
   const total = summary?.total ?? TOTAL_ROUNDS;
   const percent = Math.round((matched / total) * 100);
-  const tier = resultTier(percent);
+  const isKimDaha = state.selectedGame === "kim-daha";
+  const gameLabel = isKimDaha ? "Kim Daha?" : "Frekans";
+  const tier = resultTier(percent, isKimDaha);
   const partner = state.players.find((player) => player.id !== playerId);
   const isHost = state.players.find((player) => player.id === playerId)?.isHost ?? false;
   const bothConnected =
     state.players.length === 2 && state.players.every((player) => player.connected);
   const divergences = (summary?.history ?? []).filter((entry) => !entry.matched);
+  const answerText = (
+    question: NonNullable<FrekansSummary["history"]>[number]["question"],
+    index: number | undefined,
+  ) => {
+    if (index === undefined) return "—";
+    return isKimDaha
+      ? (state.players[index]?.name ?? "—")
+      : (question.options[index] ?? "—");
+  };
 
   return (
     <div className="room-page">
@@ -331,7 +384,7 @@ export function FrekansResults({
       />
       <main className="results frekans-results" aria-labelledby="frekans-results-title">
         <section className="results-hero">
-          <p className="eyebrow">frekans bitti · altı soru</p>
+          <p className="eyebrow">{gameLabel} bitti · altı soru</p>
           <h1 id="frekans-results-title">{tier.title}</h1>
           <p className="results-hero__line">{tier.line}</p>
 
@@ -342,16 +395,20 @@ export function FrekansResults({
               <span style={{ width: `${percent}%` }} />
             </div>
             <p className="love-meter__note">
-              {matched} / {total} soruda aynı cevabı seçtiniz
+              {matched} / {total} soruda aynı {isKimDaha ? "kişiyi" : "cevabı"} seçtiniz
             </p>
           </div>
 
           <section className="diverge-card" aria-labelledby="diverge-title">
-            <p className="next-mode__label">frekans farkları</p>
+            <p className="next-mode__label">
+              {isKimDaha ? "kim daha" : "frekans"} farkları
+            </p>
             <h2 id="diverge-title">Ayrıştığınız konular</h2>
             {divergences.length === 0 ? (
               <p className="diverge-empty">
-                Hiç ayrışmadınız. Aynı frekansta, aynı şarkıdasınız. 💞
+                {isKimDaha
+                  ? "Hiç ayrışmadınız. Her konuda aynı kişiyi seçtiniz. 💞"
+                  : "Hiç ayrışmadınız. Aynı frekansta, aynı şarkıdasınız. 💞"}
               </p>
             ) : (
               <div className="diverge-list">
@@ -364,13 +421,11 @@ export function FrekansResults({
                       <div className="diverge-item__answers">
                         <span>
                           <strong>sen</strong>
-                          {entry.question.options[yourIndex] ?? "—"}
+                          {answerText(entry.question, yourIndex)}
                         </span>
                         <span>
                           <strong>aşkın</strong>
-                          {partner && partnerIndex !== undefined
-                            ? entry.question.options[partnerIndex]
-                            : "—"}
+                          {partner ? answerText(entry.question, partnerIndex) : "—"}
                         </span>
                       </div>
                     </article>
@@ -384,7 +439,7 @@ export function FrekansResults({
             {!online
               ? "Bağlantı geri gelince yeni tur başlatabilirsin."
               : bothConnected
-                ? "Yeni turda skorlar ve frekans sıfırlanır; yeni altı soru gelir."
+                ? "Yeni turda skorlar ve uyum sıfırlanır; yeni altı soru gelir."
                 : "Aşkının bağlantısı geri gelince yeni tur başlatabilirsin."}
           </p>
 

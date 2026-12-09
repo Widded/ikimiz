@@ -279,6 +279,38 @@ describe("Socket.IO sunucusu", () => {
     expect(lobby.frekansSummary).toBeNull();
   });
 
+  it("kim daha oyununu iki kişi arasında seçimle oynatır", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+    await selectGame(A, "kim-daha");
+
+    const startP = waitForState(A, (s) => s.phase === "playing");
+    A.emit("game:start");
+    const started = await startP;
+    expect(started.selectedGame).toBe("kim-daha");
+    expect(started.question?.options).toHaveLength(2);
+
+    const invalid = waitForError(B);
+    B.emit("game:answer", { optionIndex: 2 });
+    expect(await invalid).toContain("Geçersiz");
+
+    const revealP = waitForState(
+      A,
+      (s) => s.reveal?.mode === "kim-daha",
+    );
+    A.emit("game:answer", { optionIndex: 0 });
+    B.emit("game:answer", { optionIndex: 0 });
+    const reveal = await revealP;
+    expect(reveal.reveal).toMatchObject({ mode: "kim-daha", matched: true });
+    expect(reveal.frekansSummary?.matched).toBe(1);
+  });
+
   it("odaya özel sohbeti iki cihaza anlık yayınlar", async () => {
     await setupSockets();
     const A = await client();

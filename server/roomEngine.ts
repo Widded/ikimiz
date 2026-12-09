@@ -61,6 +61,7 @@ export type RoomEngineOptions = {
   revealDelayMs?: number;
   onAutoAdvance?: (code: string) => void;
   frekansQuestions?: readonly Question[];
+  kimDahaQuestions?: readonly Question[];
   frekansRoundMs?: number;
 };
 
@@ -72,6 +73,7 @@ export class RoomEngine {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly questions: readonly Question[];
   private readonly frekansQuestions: readonly Question[];
+  private readonly kimDahaQuestions: readonly Question[];
   private readonly now: () => number;
   private readonly revealDelayMs: number;
   private readonly frekansRoundMs: number;
@@ -80,6 +82,7 @@ export class RoomEngine {
   constructor(questions: readonly Question[], options: RoomEngineOptions = {}) {
     this.questions = questions;
     this.frekansQuestions = options.frekansQuestions ?? questions;
+    this.kimDahaQuestions = options.kimDahaQuestions ?? questions;
     this.now = options.now ?? Date.now;
     this.revealDelayMs = options.revealDelayMs ?? REVEAL_DELAY_MS;
     this.frekansRoundMs = options.frekansRoundMs ?? FREKANS_ROUND_MS;
@@ -203,7 +206,7 @@ export class RoomEngine {
   submitAnswer(code: string, playerId: string, optionIndex: number): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
-    if (room.selectedGame === "frekans") {
+    if (this.isMatchGame(room)) {
       return this.submitFrekansAnswer(code, room, playerId, optionIndex);
     }
     if (room.mode !== "test") {
@@ -425,7 +428,7 @@ export class RoomEngine {
       answeredPlayerIds: Object.keys(room.answers),
       reveal: room.reveal,
       frekansSummary:
-        room.selectedGame === "frekans" && room.phase !== "lobby"
+        this.isMatchGame(room) && room.phase !== "lobby"
           ? {
               matched: room.frekansHistory.filter((entry) => entry.matched).length,
               total: TOTAL_ROUNDS,
@@ -460,23 +463,35 @@ export class RoomEngine {
 
   private beginGame(room: Room): void {
     const game = room.selectedGame!;
-    const pool = game === "frekans" ? this.frekansQuestions : this.questions;
+    const pool =
+      game === "frekans"
+        ? this.frekansQuestions
+        : game === "kim-daha"
+          ? this.kimDahaQuestions
+          : this.questions;
     room.questions = this.dealQuestions(room, pool);
     room.phase = "playing";
     room.roundIndex = 0;
-    room.subjectId = game === "frekans" ? null : room.players[0].id;
+    room.subjectId =
+      game === "frekans" || game === "kim-daha" ? null : room.players[0].id;
     room.answers = {};
     room.reveal = null;
     room.frekansHistory = [];
-    room.roundEndsAt = game === "frekans" ? this.now() + this.frekansRoundMs : null;
+    room.roundEndsAt = this.isMatchGame(room)
+      ? this.now() + this.frekansRoundMs
+      : null;
     for (const player of room.players) {
       player.score = 0;
     }
     room.emptySince = null;
 
-    if (game === "frekans") {
+    if (this.isMatchGame(room)) {
       this.scheduleFrekansEnd(room.code, room);
     }
+  }
+
+  private isMatchGame(room: Room): boolean {
+    return room.selectedGame === "frekans" || room.selectedGame === "kim-daha";
   }
 
   private submitFrekansAnswer(
@@ -491,7 +506,12 @@ export class RoomEngine {
     if (room.roundEndsAt !== null && this.now() >= room.roundEndsAt) {
       throw new GameError("Süre doldu.");
     }
-    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) {
+    const maxOption = room.selectedGame === "kim-daha" ? 1 : 3;
+    if (
+      !Number.isInteger(optionIndex) ||
+      optionIndex < 0 ||
+      optionIndex > maxOption
+    ) {
       throw new GameError("Geçersiz cevap.");
     }
 
@@ -509,7 +529,7 @@ export class RoomEngine {
       if (
         !current ||
         current.phase !== "playing" ||
-        current.selectedGame !== "frekans"
+        !this.isMatchGame(current)
       ) {
         return;
       }
@@ -539,7 +559,10 @@ export class RoomEngine {
     room.frekansHistory.push({ question, answers, matched });
     room.phase = "reveal";
     room.roundEndsAt = null;
-    room.reveal = { mode: "frekans", answers, matched };
+    room.reveal =
+      room.selectedGame === "kim-daha"
+        ? { mode: "kim-daha", answers, matched }
+        : { mode: "frekans", answers, matched };
     this.scheduleAdvance(code);
   }
 
@@ -608,18 +631,16 @@ export class RoomEngine {
     }
 
     room.roundIndex += 1;
-    room.subjectId =
-      room.selectedGame === "frekans"
-        ? null
-        : room.players[room.roundIndex % 2].id;
+    room.subjectId = this.isMatchGame(room)
+      ? null
+      : room.players[room.roundIndex % 2].id;
     room.answers = {};
     room.reveal = null;
     room.phase = "playing";
-    room.roundEndsAt =
-      room.selectedGame === "frekans"
-        ? this.now() + this.frekansRoundMs
-        : null;
-    if (room.selectedGame === "frekans") {
+    room.roundEndsAt = this.isMatchGame(room)
+      ? this.now() + this.frekansRoundMs
+      : null;
+    if (this.isMatchGame(room)) {
       this.scheduleFrekansEnd(room.code, room);
     }
   }

@@ -49,7 +49,7 @@ export function normalizeToken(raw: unknown): string {
 }
 
 export function normalizeGameId(raw: unknown): GameId {
-  if (raw !== "know-me" && raw !== "frekans") {
+  if (raw !== "know-me" && raw !== "frekans" && raw !== "kim-daha") {
     throw new GameError("Bu oyun henüz oynanamıyor.");
   }
   return raw;

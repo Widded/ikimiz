@@ -5,6 +5,8 @@ Oyunlar:
 
 - **Beni Ne Kadar Tanıyorsun?** — sırayla birbirinizi tanıma; Test veya Klasik mod.
 - **Frekans** — aynı soruya ikiniz de gizli cevap; aynı cevap uyum kazandırır.
+- **Kim Daha?** — “Kim daha güzel?”, “Kim daha tatlı?” gibi sorularda ikinizden
+  birini seçersiniz; aynı kişiyi seçerseniz uyum artar.
 
 ## Nasıl çalışır?
 
@@ -21,11 +23,11 @@ Oyunlar:
   Klasik modda yalnızca tahmin eden cevabı yazar; tahmin açılınca konu olan
   kişi “Bildi / Bilemedi” diyerek puanı verir. Klasikte karar verilene kadar
   sıradaki soruya geçilmez; konunun kendi cevabı kaydedilmez veya gösterilmez.
-- **Frekans** 6 tur sürer. Her turda ikiniz de aynı soruya gizli cevap verirsiniz;
-  soru başına **15 saniye** vardır ve süre bitene kadar cevabınızı değiştirebilirsiniz.
-  Süre dolunca cevaplar aynı anda açılır; aynı cevap uyumu +1 artırır. Cevap
-  vermeyen oyuncu o turda eşleşmemiş sayılır. Sonuçta uyum yüzdesi ve ayrıştığınız
-  sorular listelenir.
+- **Frekans** ve **Kim Daha?** 6 tur sürer. Her turda ikiniz de aynı soruya gizli
+  cevap verirsiniz; soru başına **15 saniye** vardır ve süre bitene kadar seçiminizi
+  değiştirebilirsiniz. Süre dolunca cevaplar aynı anda açılır; Frekans’ta aynı
+  seçenek, Kim Daha?’da aynı kişi uyumu +1 artırır. Cevap vermeyen oyuncu o turda
+  eşleşmemiş sayılır. Sonuçta uyum yüzdesi ve ayrıştığınız sorular listelenir.
 - 6 tur sonunda skorlar/uyum görünür. Sonuç ekranında “Bir tur daha” aynı oyunu
   yeniden başlatır; oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
 

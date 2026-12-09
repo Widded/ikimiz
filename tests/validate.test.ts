@@ -76,6 +76,7 @@ describe("normalizeGameId", () => {
   it("oynanabilir oyunları kabul eder", () => {
     expect(normalizeGameId("know-me")).toBe("know-me");
     expect(normalizeGameId("frekans")).toBe("frekans");
+    expect(normalizeGameId("kim-daha")).toBe("kim-daha");
   });
 
   it("henüz olmayan oyunu reddeder", () => {

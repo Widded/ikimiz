@@ -272,6 +272,11 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   Sonuçta uyum yüzdesi ve eşleşmeyen soruların listesi (iki tarafın cevaplarıyla)
   gösterilir. Frekans'ta konu/tahmin eden rolü ve Test/Klasik modu yoktur.
   Sonuçta oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
+- **Üçüncü oyun — Kim Daha?:** Oda listesinde üçüncü aktif oyun. 6 tur; her turda
+  “Kim daha güzel?”, “Kim daha tatlı?” gibi bir soru ve iki oyuncunun adı gelir.
+  İki oyuncu da gizli olarak bir kişi seçer; süre ve cevap değiştirme Frekans ile
+  aynıdır (15 sn). Aynı kişiyi seçerlerse uyum +1. Sonuçta uyum yüzdesi ve hangi
+  sorularda farklı kişileri seçtikleri gösterilir. Test/Klasik modu yoktur.
 - **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
 - **Klasik:** Yalnızca tahmin eden cevabı yazar; konu olan oyuncu cevap yazmaz.
   Tahmin gönderilince hemen açılır; konu tahmini görüp “Bildi / Bilemedi” der.
@@ -293,7 +298,10 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   karar öncesi otomatik ilerlememe, puanlama, sonuçta mod değiştirme. Frekans
   için gizli çift cevap, süre içinde cevap değiştirme, süre dolunca reveal,
   cevapsız tur, eşleşme, 6 tur özeti, ayrışma listesi, tekrar oyun ve host'un
-  lobiye dönüşü test edilir.
+  lobiye dönüşü test edilir. Kim Daha? için iki kişi seçimi, iki seçenek sınırı,
+  eşleşme ve özet test edilir. Soru katalogları ayrı dosyalarda tutulur
+  (`server/questions.ts`, `frekansQuestions.ts`, `kimDahaQuestions.ts`) ve
+  ileride genişletilebilir.
 - **Oda sohbeti:** Her oyuncu, lobi/oyun/sonuç ekranlarından açılan bir sohbet
   paneliyle anlık mesajlaşır. Metin 1–240 karakter; sunucuda normalize edilir ve
   React tarafından kaçışlanır. Son 50 mesaj bellekte tutulur, oyuncu ayrılınca

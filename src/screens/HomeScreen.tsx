@@ -266,13 +266,16 @@ export function HomeScreen({
                 Odayı kur →
               </a>
             </article>
-            <article className="game-card game-card--soon">
-              <span className="game-card__tag game-card__tag--soon">yakında</span>
+            <article className="game-card game-card--live">
+              <span className="game-card__tag">şimdi oynanabilir</span>
               <div className="game-card__emoji" aria-hidden="true">
-                🌷
+                💘
               </div>
-              <h3>Hafıza Bahçesi</h3>
-              <p>Ortak bir bahçede kart çiftlerini birlikte açın.</p>
+              <h3>Kim Daha?</h3>
+              <p>İkinizden birini seçin; aynı kişiyi seçince uyum artsın.</p>
+              <a className="game-card__link" href="#oyna">
+                Odayı kur →
+              </a>
             </article>
             <article className="game-card game-card--live">
               <span className="game-card__tag">şimdi oynanabilir</span>
