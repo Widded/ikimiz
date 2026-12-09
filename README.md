@@ -9,6 +9,8 @@ Oyunlar:
   birini seçersiniz; aynı kişiyi seçerseniz uyum artar.
 - **Aynı Anda Çiz** — üç kelime, her biri için 60 saniye; ikiniz de aynı kelimeyi
   çizersiniz, sonra çizimler alt alta açılır. Kazanan yok, galeri sizin.
+- **20 TL'ye Randevu** — 20 TL sanal bütçeyle 10 randevu kartını açık artırmayla
+  toplayın; sonunda planlarınızı birbirinize 1–10 puanlayın.
 
 ## Nasıl çalışır?
 
@@ -36,6 +38,14 @@ Oyunlar:
   içinde çizersiniz. İkiniz de gönderince (veya süre dolunca) çizimler altı saniyeliğine
   alt alta açılır; ardından sıradaki kelimeye geçilir. Sonuçta üç turun galerisi görünür.
   Çizimler tarayıcıda üretilen JPEG data URL'leri olarak yalnızca bellekte tutulur.
+- **20 TL'ye Randevu** 10 kartlık sıra tabanlı bir açık artırmadır. Her oyuncu 20 TL
+  sanal bütçeyle başlar. Sırası gelen oyuncu 1 TL'lik açılış yapar veya pas geçer;
+  sonraki teklifler +1/+2/+3 TL artırılır. Teklif turunda süre yoktur. Pas geçen
+  oyuncu çekilir; kart, karşı tarafın son teklif fiyatına gider. Hiç teklif yoksa
+  kart yanar. İki bütçe de biterse kalan kartlar açılmadan puanlamaya geçilir.
+  Sonunda her oyuncu karşı tarafın randevu planına 1–10 puan verir; puanlar iki
+  taraf da gönderene kadar gizlidir. Yüksek puan alan kazanır, eşitlik beraberliktir.
+  Kart kataloğu 60 karttır (5 kategori × 12); her oyuna her kategoriden 2 kart girer.
 
 ## Geliştirme
 
@@ -80,6 +90,7 @@ istemci başlığı taklit edebilir.
 - Node + Express + Socket.IO; sunucu otoriter.
 - Odalar bellekte tutulur. Veritabanı, hesap, dosya depolama ve analitik yok.
 - 24 soruluk sabit havuz; aynı odada havuz tükenene kadar soru tekrar etmez.
+- 60 randevu kartı koddaki katalogda (`server/dateCards.ts`); her oyuna 10 kart girer.
 - Oda başına 2 oyuncu; IP başına saatte 10 oda sınırı.
 - Sohbet: metin, mesaj başına 240 karakter, son 50 mesaj, oyuncu başına dakikada
   30 mesaj. Kalıcı değildir; moderasyon/şikayet akışı yoktur.
@@ -91,6 +102,8 @@ istemci başlığı taklit edebilir.
 ## Sınırlar (v1)
 
 - Sunucu yeniden başlarsa aktif odalar kaybolur. Kalıcılık sonraki sürüm.
+- 20 TL'ye Randevu'da teklif turu süresizdir; kopan oyuncu dönene kadar oyun bekler.
+  Kalan oyuncu odadan ayrılırsa oda lobiye sıfırlanır. Otomatik pas yoktur.
 - Kopan oyuncunun koltuğu hemen boşa düşmez; geri dönebilmesi için ayrılır.
   Kalan oyuncu odadan ayrılıp yeni oda kurabilir.
 - Public ölçek için tek instance yeterli; yatay ölçekleme gerekirse Socket.IO
