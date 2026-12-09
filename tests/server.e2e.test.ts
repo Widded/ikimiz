@@ -1,0 +1,244 @@
+import type { AddressInfo } from "node:net";
+import { io as ioClient, type Socket } from "socket.io-client";
+import { afterEach, describe, expect, it } from "vitest";
+import type { AvatarId } from "../shared/avatars";
+import type {
+  ClientToServerEvents,
+  RoomSnapshot,
+  ServerToClientEvents,
+} from "../shared/types";
+import { createGameServer, type GameServer } from "../server/app";
+
+type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+type Joined = { code: string; playerId: string; token: string };
+
+function connect(port: number): Promise<TestSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = ioClient(`http://127.0.0.1:${port}`, {
+      transports: ["websocket"],
+      forceNew: true,
+    }) as unknown as TestSocket;
+    const timeout = setTimeout(() => reject(new Error("connect timeout")), 3000);
+    socket.once("connect", () => {
+      clearTimeout(timeout);
+      resolve(socket);
+    });
+    socket.once("connect_error", (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+  });
+}
+
+function waitForJoined(socket: TestSocket): Promise<Joined> {
+  return new Promise((resolve) => socket.once("room:joined", resolve));
+}
+
+function waitForError(socket: TestSocket): Promise<string> {
+  return new Promise((resolve) =>
+    socket.once("room:error", ({ message }) => resolve(message)),
+  );
+}
+
+function waitForState(
+  socket: TestSocket,
+  predicate: (state: RoomSnapshot) => boolean,
+): Promise<RoomSnapshot> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      socket.off("room:state", handler);
+      reject(new Error("state timeout"));
+    }, 3000);
+    const handler = (state: RoomSnapshot) => {
+      if (!predicate(state)) return;
+      clearTimeout(timeout);
+      socket.off("room:state", handler);
+      resolve(state);
+    };
+    socket.on("room:state", handler);
+  });
+}
+
+describe("Socket.IO sunucusu", () => {
+  let server: GameServer;
+  let port: number;
+  const sockets: TestSocket[] = [];
+
+  async function client(): Promise<TestSocket> {
+    const socket = await connect(port);
+    sockets.push(socket);
+    return socket;
+  }
+
+  async function createRoom(socket: TestSocket, name = "Ada", avatar: AvatarId = "bunny") {
+    const joined = waitForJoined(socket);
+    const state = waitForState(socket, (s) => s.players.length === 1);
+    socket.emit("room:create", { name, avatar });
+    return { joined: await joined, state: await state };
+  }
+
+  async function joinRoom(
+    socket: TestSocket,
+    code: string,
+    name = "Efe",
+    avatar: AvatarId = "bear",
+  ) {
+    const joined = waitForJoined(socket);
+    const state = waitForState(socket, (s) => s.players.length === 2);
+    socket.emit("room:join", { code, name, avatar });
+    return { joined: await joined, state: await state };
+  }
+
+  async function setupSockets() {
+    server = createGameServer({ revealDelayMs: 20 });
+    await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
+    port = (server.httpServer.address() as AddressInfo).port;
+  }
+
+  afterEach(async () => {
+    for (const socket of sockets.splice(0)) {
+      socket.close();
+    }
+    await server.close();
+  });
+
+  it("iki istemciyle altı tur oynar, sonuç ve yeniden oyun çalışır", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+
+    const C = await client();
+    const fullError = waitForError(C);
+    C.emit("room:join", {
+      code: a.joined.code,
+      name: "Üçüncü",
+      avatar: "cat",
+    });
+    expect(await fullError).toContain("dolu");
+
+    const startA = waitForState(A, (s) => s.phase === "playing");
+    const startB = waitForState(B, (s) => s.phase === "playing");
+    A.emit("game:start");
+    const [started, startedB] = await Promise.all([startA, startB]);
+    expect(startedB.phase).toBe("playing");
+    expect(started.players.map((p) => p.score)).toEqual([0, 0]);
+
+    let state = started;
+    for (let round = 0; round < 6; round += 1) {
+      const subjectIsA = state.subjectId === a.joined.playerId;
+      const subject = subjectIsA ? A : B;
+      const guesser = subjectIsA ? B : A;
+
+      const partialP = waitForState(guesser, (s) => s.answeredPlayerIds.length === 1);
+      subject.emit("game:answer", { optionIndex: 0 });
+      const partial = await partialP;
+      expect(partial.reveal).toBeNull();
+      expect(Object.hasOwn(partial, "answers")).toBe(false);
+
+      const nextP = waitForState(A, (s) =>
+        round < 5
+          ? s.phase === "playing" && s.roundIndex === round + 1
+          : s.phase === "results",
+      );
+      const revealP = waitForState(A, (s) => s.phase === "reveal");
+      guesser.emit("game:answer", { optionIndex: 0 });
+
+      const reveal = await revealP;
+      expect(reveal.reveal).toMatchObject({
+        subjectAnswer: 0,
+        guesserAnswer: 0,
+        correct: true,
+      });
+      state = await nextP;
+    }
+
+    expect(state.phase).toBe("results");
+    expect(state.players.map((p) => p.score)).toEqual([3, 3]);
+    expect(state.players.map((p) => p.id)).toEqual([
+      a.joined.playerId,
+      b.joined.playerId,
+    ]);
+
+    const againP = waitForState(A, (s) => s.phase === "playing" && s.roundIndex === 0);
+    A.emit("game:again");
+    const again = await againP;
+    expect(again.players.map((p) => p.score)).toEqual([0, 0]);
+
+    const leftP = waitForState(A, (s) => s.phase === "lobby" && s.players.length === 1);
+    B.emit("room:leave");
+    const left = await leftP;
+    expect(left.players[0].id).toBe(a.joined.playerId);
+    expect(left.players[0].isHost).toBe(true);
+  });
+
+  it("kopan oyuncu jetonla döner ve reveal tamamlanır", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+
+    const startP = waitForState(A, (s) => s.phase === "playing");
+    A.emit("game:start");
+    await startP;
+
+    const partialP = waitForState(A, (s) => s.answeredPlayerIds.length === 1);
+    A.emit("game:answer", { optionIndex: 2 });
+    await partialP;
+
+    const disconnectedP = waitForState(
+      A,
+      (s) => s.players.find((p) => p.id === b.joined.playerId)?.connected === false,
+    );
+    B.close();
+    await disconnectedP;
+
+    const B2 = await client();
+    const joinedP = waitForJoined(B2);
+    const reconnectedP = waitForState(A, (s) => s.players.every((p) => p.connected));
+    B2.emit("room:rejoin", { code: a.joined.code, token: b.joined.token });
+    const rejoined = await joinedP;
+    expect(rejoined.playerId).toBe(b.joined.playerId);
+    await reconnectedP;
+
+    const revealP = waitForState(A, (s) => s.phase === "reveal");
+    B2.emit("game:answer", { optionIndex: 2 });
+    const reveal = await revealP;
+    expect(reveal.reveal?.correct).toBe(true);
+  });
+
+  it("bozuk payload'ı ve bilinmeyen kodu dostça reddeder", async () => {
+    await setupSockets();
+    const C = await client();
+
+    const shortName = waitForError(C);
+    C.emit("room:create", { name: "A", avatar: "bunny" });
+    expect(await shortName).toContain("2–16");
+
+    const badCode = waitForError(C);
+    C.emit("room:join", { code: "abc", name: "Deniz", avatar: "cat" });
+    expect(await badCode).toContain("Oda kodu");
+
+    const unknownRoom = waitForError(C);
+    C.emit("room:join", { code: "ZZZZZ", name: "Deniz", avatar: "cat" });
+    expect(await unknownRoom).toContain("bulunamadı");
+
+    const badAvatar = waitForError(C);
+    C.emit("room:create", {
+      name: "Deniz",
+      avatar: "dragon" as AvatarId,
+    });
+    expect(await badAvatar).toContain("Avatar");
+
+    const health = await fetch(`http://127.0.0.1:${port}/health`);
+    expect(await health.json()).toEqual({ ok: true });
+  });
+});
