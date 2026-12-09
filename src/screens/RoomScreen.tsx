@@ -4,6 +4,7 @@ import { TOTAL_ROUNDS, type RoomSnapshot } from "../../shared/types";
 import { CopyButton } from "../components/CopyButton";
 import { Logo } from "../components/Logo";
 import { PlayerSeat } from "../components/PlayerSeat";
+import { ANSWER_PENDING_TIMEOUT_MS, canPickAnswer } from "../lib/answerLock";
 import { buildInviteLink } from "../lib/invite";
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
   onStart: () => void;
   onAnswer: (optionIndex: number) => void;
   onAgain: () => void;
+  online: boolean;
 };
 
 function resultTier(percent: number) {
@@ -45,6 +47,7 @@ function ResultsView({
   playerId,
   onLeave,
   onAgain,
+  online,
 }: Omit<Props, "onStart" | "onAnswer">) {
   const totalScore = state.players.reduce((sum, player) => sum + player.score, 0);
   const percent = Math.round((totalScore / TOTAL_ROUNDS) * 100);
@@ -104,9 +107,11 @@ function ResultsView({
           </div>
 
           <p className="results__summary">
-            {bothConnected
-              ? "Skorlar yeni turda sıfırlanır; yeni turda yepyeni altı soru gelir."
-              : "Aşkının bağlantısı geri gelince yeni tur başlatabilirsin."}
+            {!online
+              ? "Bağlantı geri gelince yeni tur başlatabilirsin."
+              : bothConnected
+                ? "Skorlar yeni turda sıfırlanır; yeni turda yepyeni altı soru gelir."
+                : "Aşkının bağlantısı geri gelince yeni tur başlatabilirsin."}
           </p>
 
           <div className="results__actions">
@@ -114,7 +119,7 @@ function ResultsView({
               type="button"
               className="btn btn--primary"
               onClick={onAgain}
-              disabled={!bothConnected}
+              disabled={!online || !bothConnected}
             >
               Bir tur daha 💞
             </button>
@@ -178,6 +183,7 @@ function GameView({
   playerId,
   onLeave,
   onAnswer,
+  online,
 }: Omit<Props, "onStart" | "onAgain">) {
   const [selected, setSelected] = useState<number | null>(null);
   const question = state.question;
@@ -189,10 +195,28 @@ function GameView({
   const partner = state.players.find((p) => p.id !== playerId);
   const guesser = state.players.find((p) => p.id !== state.subjectId);
   const partnerOffline = partner?.connected === false;
+  const viewerGuessed = reveal?.guesserId === playerId;
+  const pickable = canPickAnswer({
+    online,
+    hasAnswered,
+    reveal: Boolean(reveal),
+    selected,
+  });
 
   useEffect(() => {
     setSelected(null);
   }, [state.roundIndex]);
+
+  useEffect(() => {
+    if (!online) setSelected(null);
+  }, [online]);
+
+  // Sunucu cevabı kaydederse state kilitler; kaydetmezse 6 sn sonra tekrar denenebilir.
+  useEffect(() => {
+    if (selected === null || hasAnswered || reveal || !online) return;
+    const timer = setTimeout(() => setSelected(null), ANSWER_PENDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [selected, hasAnswered, reveal, online]);
 
   if (!question) {
     return (
@@ -213,8 +237,12 @@ function GameView({
 
   const resultText = reveal
     ? reveal.correct
-      ? `${guesser?.name ?? "Aşkın"} taa kalbinden bildi! 💘`
-      : `${guesser?.name ?? "Aşkın"} bu sefer bilemedi. Ama kalbi doğru yerde. 💞`
+      ? viewerGuessed
+        ? "Taa kalbinden bildin! 💘"
+        : `${guesser?.name ?? "Aşkın"} taa kalbinden bildi! 💘`
+      : viewerGuessed
+        ? "Bu sefer bilemedin. Ama kalbin doğru yerde. 💞"
+        : `${guesser?.name ?? "Aşkın"} bu sefer bilemedi. Ama kalbi doğru yerde. 💞`
     : "";
 
   return (
@@ -305,9 +333,9 @@ function GameView({
                   key={option}
                   type="button"
                   className={classes}
-                  disabled={hasAnswered || Boolean(reveal)}
+                  disabled={!pickable}
                   onClick={() => {
-                    if (selected !== null || hasAnswered) return;
+                    if (!pickable) return;
                     setSelected(index);
                     onAnswer(index);
                   }}
@@ -367,6 +395,7 @@ export function RoomScreen({
   onStart,
   onAnswer,
   onAgain,
+  online,
 }: Props) {
   if (state.phase === "playing" || state.phase === "reveal") {
     return (
@@ -375,6 +404,7 @@ export function RoomScreen({
         playerId={playerId}
         onLeave={onLeave}
         onAnswer={onAnswer}
+        online={online}
       />
     );
   }
@@ -386,6 +416,7 @@ export function RoomScreen({
         playerId={playerId}
         onLeave={onLeave}
         onAgain={onAgain}
+        online={online}
       />
     );
   }
@@ -459,7 +490,12 @@ export function RoomScreen({
           </div>
           <div className="game-cta__action">
             {bothHere ? (
-              <button type="button" className="btn btn--primary" onClick={onStart}>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={onStart}
+                disabled={!online}
+              >
                 Başla 💌
               </button>
             ) : (

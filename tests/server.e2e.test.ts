@@ -215,6 +215,62 @@ describe("Socket.IO sunucusu", () => {
     expect(reveal.reveal?.correct).toBe(true);
   });
 
+  it("canlı soket jetonla değiştirilince eski bağlantı düşer ve oyuncu kopuk kalmaz", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+
+    const oldDisconnected = new Promise<void>((resolve) => {
+      B.once("disconnect", () => resolve());
+    });
+    const B2 = await client();
+    const joined = waitForJoined(B2);
+    const connectedAgain = waitForState(
+      A,
+      (s) => s.players.length === 2 && s.players.every((p) => p.connected),
+    );
+
+    B2.emit("room:rejoin", { code: a.joined.code, token: b.joined.token });
+    const rejoined = await joined;
+    expect(rejoined.playerId).toBe(b.joined.playerId);
+    await connectedAgain;
+    await oldDisconnected;
+    expect(B.connected).toBe(false);
+
+    const startP = waitForState(A, (s) => s.phase === "playing");
+    A.emit("game:start");
+    const started = await startP;
+    expect(started.players.every((p) => p.connected)).toBe(true);
+  });
+
+  it("odadayken yeni oda kuran soket eski odadan temizce ayrılır", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+
+    const oldRoomUpdated = waitForState(
+      A,
+      (s) => s.players.length === 1 && s.players[0].id === a.joined.playerId,
+    );
+    const second = await createRoom(B, "Yeni", "fox");
+    const oldState = await oldRoomUpdated;
+
+    expect(second.joined.code).not.toBe(a.joined.code);
+    expect(oldState.phase).toBe("lobby");
+    expect(oldState.players).toHaveLength(1);
+    expect(oldState.players[0].isHost).toBe(true);
+  });
+
   it("bozuk payload'ı ve bilinmeyen kodu dostça reddeder", async () => {
     await setupSockets();
     const C = await client();

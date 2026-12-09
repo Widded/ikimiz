@@ -190,6 +190,42 @@ describe("oyun döngüsü", () => {
     expect(advanced).toEqual([]);
   });
 
+  it("reveal sırasında dönen oyuncu reveal'i korur ve tek kez ilerler", () => {
+    engine.startGame(a.code, a.playerId);
+    const revealed = answerRound(a.code, 0, 0);
+    expect(revealed.phase).toBe("reveal");
+
+    engine.markDisconnected(a.code, b.playerId);
+    engine.rejoinRoom(a.code, b.token);
+
+    let s = engine.getSnapshot(a.code)!;
+    expect(s.phase).toBe("reveal");
+    expect(s.reveal).toEqual(revealed.reveal);
+
+    vi.advanceTimersByTime(3200);
+    s = engine.getSnapshot(a.code)!;
+    expect(s.phase).toBe("playing");
+    expect(s.roundIndex).toBe(1);
+
+    vi.advanceTimersByTime(5000);
+    expect(engine.getSnapshot(a.code)!.roundIndex).toBe(1);
+  });
+
+  it("skorlu reveal sırasında ayrılma skorları sıfırlar", () => {
+    engine.startGame(a.code, a.playerId);
+    answerRound(a.code, 0, 0);
+    vi.advanceTimersByTime(3200);
+    const scored = answerRound(a.code, 1, 1);
+    expect(scored.players.find((p) => p.id === a.playerId)!.score).toBe(1);
+
+    engine.leaveRoom(a.code, b.playerId);
+    const s = engine.getSnapshot(a.code)!;
+    expect(s.phase).toBe("lobby");
+    expect(s.players).toHaveLength(1);
+    expect(s.players[0].score).toBe(0);
+    expect(s.reveal).toBeNull();
+  });
+
   it("oyun sırasında kopan oyuncu jetonla dönünce oyun kaldığı yerden sürer", () => {
     engine.startGame(a.code, a.playerId);
     engine.submitAnswer(a.code, a.playerId, 2);

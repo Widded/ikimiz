@@ -7,6 +7,7 @@ type Props = {
   initialCode: string | null;
   busy: boolean;
   online: boolean;
+  offline: boolean;
   onCreate: (name: string, avatar: AvatarId) => void;
   onJoin: (code: string, name: string, avatar: AvatarId) => void;
 };
@@ -33,7 +34,14 @@ const STEPS = [
   },
 ];
 
-export function HomeScreen({ initialCode, busy, online, onCreate, onJoin }: Props) {
+export function HomeScreen({
+  initialCode,
+  busy,
+  online,
+  offline,
+  onCreate,
+  onJoin,
+}: Props) {
   const [mode, setMode] = useState<Mode>(initialCode ? "join" : "create");
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<AvatarId>(
@@ -181,7 +189,9 @@ export function HomeScreen({ initialCode, busy, online, onCreate, onJoin }: Prop
                 <p className="entry-form__note">
                   {online
                     ? "Hesap yok, reklam yok. Sadece ikiniz."
-                    : "Bağlantı kuruluyor…"}
+                    : offline
+                      ? "Bağlantı yok, tekrar deniyoruz…"
+                      : "Bağlantı kuruluyor…"}
                 </p>
               </form>
             </section>

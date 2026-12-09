@@ -4,12 +4,14 @@ import type { RoomSnapshot } from "../shared/types";
 import { FloatingHearts } from "./components/FloatingHearts";
 import { Toast, type ToastMessage } from "./components/Toast";
 import { readRoomCode, updateRoomUrl } from "./lib/invite";
+import { isFatalRejoinError } from "./lib/rejoin";
 import { clearSession, loadSession, saveSession, type SavedSession } from "./lib/session";
 import { socket } from "./lib/socket";
 import { HomeScreen } from "./screens/HomeScreen";
 import { RoomScreen } from "./screens/RoomScreen";
 
 type Status = "connecting" | "online" | "offline";
+type Intent = "idle" | "rejoin" | "create" | "join";
 
 function ResumeScreen({ onAbandon }: { onAbandon: () => void }) {
   return (
@@ -40,6 +42,7 @@ export default function App() {
   );
   const previousPlayerCount = useRef(0);
   const rejoinPending = useRef(false);
+  const intent = useRef<Intent>("idle");
 
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -69,13 +72,24 @@ export default function App() {
       if (!saved) return;
       const urlCode = readRoomCode(window.location.search);
       if (urlCode && urlCode !== saved.code) return;
+      intent.current = "rejoin";
       rejoinPending.current = true;
       socket.emit("room:rejoin", { code: saved.code, token: saved.token });
     };
 
-    const handleDisconnect = () => setStatus("offline");
+    const handleDisconnect = () => {
+      setStatus("offline");
+      setBusy(false);
+    };
+
+    const handleConnectError = () => {
+      setStatus("offline");
+      setBusy(false);
+    };
 
     const handleJoined = (payload: { code: string; playerId: string; token: string }) => {
+      if (intent.current === "idle") return;
+      intent.current = "idle";
       rejoinPending.current = false;
       persistSession({
         code: payload.code,
@@ -88,6 +102,7 @@ export default function App() {
     };
 
     const handleState = (state: RoomSnapshot) => {
+      if (!sessionRef.current) return;
       if (
         roomRef.current &&
         previousPlayerCount.current === 2 &&
@@ -104,7 +119,9 @@ export default function App() {
       showToast(message);
       setBusy(false);
       if (rejoinPending.current) {
+        if (!isFatalRejoinError(message)) return;
         rejoinPending.current = false;
+        intent.current = "idle";
         persistSession(null);
         updateRoom(null);
         setInitialCode(null);
@@ -113,11 +130,13 @@ export default function App() {
         return;
       }
       if (!roomRef.current) {
+        intent.current = "idle";
         persistSession(null);
       }
     };
 
     const handleClosed = ({ reason }: { reason: string }) => {
+      intent.current = "idle";
       rejoinPending.current = false;
       persistSession(null);
       updateRoom(null);
@@ -129,6 +148,7 @@ export default function App() {
     };
 
     socket.on("connect", handleConnect);
+    socket.on("connect_error", handleConnectError);
     socket.on("disconnect", handleDisconnect);
     socket.on("room:joined", handleJoined);
     socket.on("room:state", handleState);
@@ -139,6 +159,7 @@ export default function App() {
 
     return () => {
       socket.off("connect", handleConnect);
+      socket.off("connect_error", handleConnectError);
       socket.off("disconnect", handleDisconnect);
       socket.off("room:joined", handleJoined);
       socket.off("room:state", handleState);
@@ -152,6 +173,7 @@ export default function App() {
       showToast("Bağlantı kuruluyor, bir saniye.");
       return;
     }
+    intent.current = "create";
     setBusy(true);
     socket.emit("room:create", { name, avatar });
   }
@@ -164,6 +186,7 @@ export default function App() {
     if (sessionRef.current) {
       persistSession(null);
     }
+    intent.current = "join";
     setBusy(true);
     socket.emit("room:join", { code, name, avatar });
   }
@@ -172,6 +195,7 @@ export default function App() {
     if (socket.connected && sessionRef.current) {
       socket.emit("room:leave");
     }
+    intent.current = "idle";
     rejoinPending.current = false;
     persistSession(null);
     updateRoom(null);
@@ -196,6 +220,7 @@ export default function App() {
     if (socket.connected && sessionRef.current) {
       socket.emit("room:leave");
     }
+    intent.current = "idle";
     rejoinPending.current = false;
     persistSession(null);
     updateRoom(null);
@@ -224,6 +249,7 @@ export default function App() {
           onStart={startGame}
           onAnswer={answerQuestion}
           onAgain={playAgain}
+          online={status === "online"}
         />
       ) : shouldResume ? (
         <ResumeScreen onAbandon={abandonResume} />
@@ -233,6 +259,7 @@ export default function App() {
           initialCode={initialCode}
           busy={busy}
           online={status === "online"}
+          offline={status === "offline"}
           onCreate={createRoom}
           onJoin={joinRoom}
         />

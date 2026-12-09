@@ -31,6 +31,11 @@ npm start       # üretim: Express dist/ klasörünü servis eder
 
 `PORT` ortam değişkeni verilmezse 3001 kullanılır.
 
+Oda kurma sınırı istemci IP'sine göre uygulanır. Varsayılan olarak proxy'nin
+eklediği son `X-Forwarded-For` değeri kullanılır (Render için doğru olan budur).
+Proxy olmadan doğrudan çalıştırıyorsan `TRUST_PROXY_HOPS=0` ver; aksi halde
+istemci başlığı taklit edebilir.
+
 ## Mimari
 
 - React 19 + Vite + TypeScript, özel CSS (UI kütüphanesi yok).

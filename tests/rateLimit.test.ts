@@ -25,4 +25,14 @@ describe("oda kurma hız sınırı", () => {
     expect(allow("2.2.2.2", 0)).toBe(true);
     expect(allow("3.3.3.3", 0)).toBe(true);
   });
+
+  it("anahtar sayısını sınırlar ve en eskiyi atar", () => {
+    const allow = createRateLimiter({ max: 1, windowMs: 1000, maxKeys: 2 });
+
+    expect(allow("a", 0)).toBe(true);
+    expect(allow("b", 1)).toBe(true);
+    expect(allow("c", 2)).toBe(true);
+    expect(allow.size()).toBe(2);
+    expect(allow("a", 3)).toBe(true);
+  });
 });

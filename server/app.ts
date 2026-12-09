@@ -5,6 +5,7 @@ import express, { type Express } from "express";
 import { Server, type Socket } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "../shared/types";
 import { GameError } from "../shared/errors";
+import { resolveClientIp } from "./ip";
 import { QUESTIONS } from "./questions";
 import { createRateLimiter } from "./rateLimit";
 import { RoomEngine } from "./roomEngine";
@@ -30,6 +31,8 @@ export type GameServer = {
 export type GameServerOptions = {
   revealDelayMs?: number;
   rateLimitMax?: number;
+  rateLimitMaxKeys?: number;
+  trustedProxyHops?: number;
   staticDir?: string;
 };
 
@@ -45,7 +48,13 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   const allowRoom = createRateLimiter({
     max: options.rateLimitMax ?? 10,
     windowMs: 60 * 60 * 1000,
+    maxKeys: options.rateLimitMaxKeys ?? 5_000,
   });
+  const envHops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+  const trustedProxyHops = Math.max(
+    0,
+    Math.floor(options.trustedProxyHops ?? (Number.isFinite(envHops) ? envHops : 1)),
+  );
 
   const socketKey = (code: string, playerId: string) => `${code}:${playerId}`;
 
@@ -85,11 +94,24 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   function bindSocket(socket: GameSocket, code: string, playerId: string): void {
     const data = socket.data as SocketData;
     if (data.code && data.playerId) {
-      const oldKey = socketKey(data.code, data.playerId);
+      const oldCode = data.code;
+      const oldPlayerId = data.playerId;
+      const oldKey = socketKey(oldCode, oldPlayerId);
       if (activeSockets.get(oldKey) === socket.id) {
         activeSockets.delete(oldKey);
       }
-      socket.leave(data.code);
+      socket.leave(oldCode);
+
+      if (oldCode !== code) {
+        try {
+          const result = engine.leaveRoom(oldCode, oldPlayerId);
+          if (result.state) broadcast(oldCode);
+        } catch (error) {
+          if (!(error instanceof GameError)) {
+            console.error("[ikimiz]", error);
+          }
+        }
+      }
     }
 
     const key = socketKey(code, playerId);
@@ -105,9 +127,11 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   }
 
   function clientIp(socket: GameSocket): string {
-    const forwarded = socket.handshake.headers["x-forwarded-for"];
-    const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-    return raw?.split(",")[0]?.trim() || socket.handshake.address || "unknown";
+    return resolveClientIp(
+      socket.handshake.headers["x-forwarded-for"],
+      socket.handshake.address,
+      trustedProxyHops,
+    );
   }
 
   app.get("/health", (_req, res) => {
@@ -132,11 +156,11 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   io.on("connection", (socket) => {
     socket.on("room:create", (payload) => {
       respond(socket, () => {
+        const name = normalizeName(readPayload(payload, "name"));
+        const avatar = normalizeAvatar(readPayload(payload, "avatar"));
         if (!allowRoom(clientIp(socket))) {
           throw new GameError("Çok fazla oda açtın, biraz sonra tekrar dene.");
         }
-        const name = normalizeName(readPayload(payload, "name"));
-        const avatar = normalizeAvatar(readPayload(payload, "avatar"));
         const session = engine.createRoom(name, avatar);
 
         bindSocket(socket, session.code, session.playerId);

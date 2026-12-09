@@ -51,6 +51,7 @@ export type RoomEngineOptions = {
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
 
 export class RoomEngine {
+  // shortcut: in-memory rooms, upgrade when persistence/history is requested
   private readonly rooms = new Map<string, Room>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly questions: readonly Question[];
