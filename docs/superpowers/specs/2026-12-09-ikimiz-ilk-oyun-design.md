@@ -255,8 +255,8 @@ yanlış tahmin "Bu sefer bilemedin. Ama kalbin doğru yerde."; sonuç
 Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
 
 - **Oyun listesi:** İki oyuncu bağlanınca lobide oyun listesi ilk adım olarak açılır.
-  Şimdilik yalnızca “Beni Ne Kadar Tanıyorsun?” seçilebilir; Hafıza Bahçesi ve
-  Aynı Anda “yakında” olarak pasif görünür. Seçimi yalnızca oda sahibi yapar;
+  Dört oyun da (Beni Ne Kadar Tanıyorsun?, Frekans, Kim Daha?, Aynı Anda Çiz)
+  seçilebilir; Hafıza Bahçesi elenmiştir. Seçimi yalnızca oda sahibi yapar;
   diğer oyuncu seçimi görür ama değiştiremez. Seçim `selectedGame` alanında
   tutulur ve `room:set-game` ile iki cihaza anında yayınlanır. Oyun seçilmeden
   mod/başlat bölümü görünmez ve sunucu oyunu başlatmaz. Oyuncu ayrılınca seçim
@@ -310,3 +310,29 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   şikayet veya kalıcılık yoktur; bu v1 bilinçli sınırıdır.
 - `RoomSnapshot.messages` ile sohbet de oda state'ine dahildir; yeniden bağlanan
   oyuncu geçmişi alır. `room:chat { text }` olayı ile gönderilir.
+
+## 14. Ek: Dördüncü oyun — Aynı Anda Çiz (2026-12-10)
+
+Oyun listesine dördüncü aktif oyun eklendi; “Hafıza Bahçesi” fikri elendi.
+
+- **Akış:** 3 tur. Her turda iki oyuncuya da aynı kelime gelir ve 60 saniye içinde
+  kendi tuvallerine çizerler. İkiniz de gönderince veya süre dolunca çizimler
+  6 saniyeliğine yan yana açılır; ardından sıradaki kelimeye geçilir. Son turdan
+  sonra sonuç ekranında üç turun galerisi görünür. Kazanan ve puan yoktur.
+- **Tuval:** 600×400; renk, fırça boyutu, silgi ve temizle araçları vardır. Çizim
+  “Çizimi gönder” ile JPEG data URL olarak yayınlanır; süre bitmeden istemci
+  otomatik gönderir. Gönderim sonrası tuval kapanır ve partnerin çizimi beklenir.
+- **Gizlilik:** İki oyuncu da gönderene kadar hiçbir çizim istemciye yayınlanmaz.
+  Snapshot yalnızca gönderen oyuncu kimliklerini taşır.
+- **Doğrulama:** Çizim `data:image/(png|jpeg|webp);base64,...` biçiminde olmalı ve
+  yaklaşık 300 KB'ı aşmamalıdır. Sunucu görselleri diske yazmaz; oda bellekte
+  kaldığı sürece yaşar.
+- **Socket/state:** Yeni olay `draw:submit { image }`. `RoomSnapshot.draw` alanı
+  `roundIndex`, `total`, `prompt`, `endsAt`, `submittedPlayerIds`, `reveal` ve
+  `history` taşır. Sunucu zamanlayıcıları `DRAW_ROUND_MS = 60000` ve
+  `DRAW_REVEAL_MS = 6000` ile yönetilir; istemci geri sayımı `endsAt` üzerinden
+  hesaplar.
+- **Katalog:** Kelimeler `server/drawPrompts.ts` içinde tutulur ve ileride
+  genişletilebilir. Her turda yeterli sayıda benzersiz kelime karıştırılıp seçilir.
+- **Testler:** Çizim gizliliği, iki taraflı reveal, süre dolunca eksik çizimle
+  reveal, üç tur galerisi, tekrar oyun, data URL doğrulaması ve uçtan uca socket akışı.

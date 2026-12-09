@@ -246,6 +246,10 @@ export default function App() {
     socket.emit("room:chat", { text });
   }
 
+  function submitDrawing(image: string) {
+    socket.emit("draw:submit", { image });
+  }
+
   function playAgain() {
     socket.emit("game:again");
   }
@@ -292,6 +296,7 @@ export default function App() {
             onAnswer={answerQuestion}
             onAnswerText={answerText}
             onJudge={judgeAnswer}
+            onSubmitDrawing={submitDrawing}
             onSetGame={setGame}
             onSetMode={setGameMode}
             onAgain={playAgain}

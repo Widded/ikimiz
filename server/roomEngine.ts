@@ -2,12 +2,16 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { AvatarId } from "../shared/avatars";
 import { GameError } from "../shared/errors";
 import {
+  DRAW_REVEAL_MS,
+  DRAW_ROUND_MS,
+  DRAW_ROUNDS,
   FREKANS_ROUND_MS,
   REVEAL_DELAY_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TOTAL_ROUNDS,
   type ChatMessage,
+  type DrawRoundResult,
   type FrekansRoundResult,
   type GameId,
   type GameMode,
@@ -30,6 +34,14 @@ type AnswerValue =
   | { kind: "test"; optionIndex: number }
   | { kind: "classic"; text: string };
 
+type DrawState = {
+  roundIndex: number;
+  prompts: string[];
+  drawings: Record<string, string>;
+  endsAt: number | null;
+  history: DrawRoundResult[];
+};
+
 type Room = {
   code: string;
   hostId: string;
@@ -46,6 +58,7 @@ type Room = {
   answers: Record<string, AnswerValue>;
   reveal: Reveal | null;
   frekansHistory: FrekansRoundResult[];
+  draw: DrawState | null;
   emptySince: number | null;
 };
 
@@ -63,6 +76,9 @@ export type RoomEngineOptions = {
   frekansQuestions?: readonly Question[];
   kimDahaQuestions?: readonly Question[];
   frekansRoundMs?: number;
+  drawPrompts?: readonly string[];
+  drawRoundMs?: number;
+  drawRevealMs?: number;
 };
 
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
@@ -74,18 +90,24 @@ export class RoomEngine {
   private readonly questions: readonly Question[];
   private readonly frekansQuestions: readonly Question[];
   private readonly kimDahaQuestions: readonly Question[];
+  private readonly drawPrompts: readonly string[];
   private readonly now: () => number;
   private readonly revealDelayMs: number;
   private readonly frekansRoundMs: number;
+  private readonly drawRoundMs: number;
+  private readonly drawRevealMs: number;
   private readonly onAutoAdvance?: (code: string) => void;
 
   constructor(questions: readonly Question[], options: RoomEngineOptions = {}) {
     this.questions = questions;
     this.frekansQuestions = options.frekansQuestions ?? questions;
     this.kimDahaQuestions = options.kimDahaQuestions ?? questions;
+    this.drawPrompts = options.drawPrompts ?? [];
     this.now = options.now ?? Date.now;
     this.revealDelayMs = options.revealDelayMs ?? REVEAL_DELAY_MS;
     this.frekansRoundMs = options.frekansRoundMs ?? FREKANS_ROUND_MS;
+    this.drawRoundMs = options.drawRoundMs ?? DRAW_ROUND_MS;
+    this.drawRevealMs = options.drawRevealMs ?? DRAW_REVEAL_MS;
     this.onAutoAdvance = options.onAutoAdvance;
   }
 
@@ -108,6 +130,7 @@ export class RoomEngine {
       answers: {},
       reveal: null,
       frekansHistory: [],
+      draw: null,
       emptySince: null,
     };
     this.rooms.set(code, room);
@@ -206,6 +229,9 @@ export class RoomEngine {
   submitAnswer(code: string, playerId: string, optionIndex: number): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
+    if (room.selectedGame === "draw") {
+      throw new GameError("Bu oyunda seçenekli cevap yok.");
+    }
     if (this.isMatchGame(room)) {
       return this.submitFrekansAnswer(code, room, playerId, optionIndex);
     }
@@ -311,6 +337,7 @@ export class RoomEngine {
     room.answers = {};
     room.reveal = null;
     room.frekansHistory = [];
+    room.draw = null;
     for (const player of room.players) {
       player.score = 0;
     }
@@ -370,6 +397,7 @@ export class RoomEngine {
     room.selectedGame = null;
     room.messages = [];
     room.frekansHistory = [];
+    room.draw = null;
     room.questions = [];
     room.subjectId = null;
     room.answers = {};
@@ -439,6 +467,33 @@ export class RoomEngine {
               })),
             }
           : null,
+      draw:
+        room.selectedGame === "draw" && room.draw
+          ? {
+              roundIndex: room.phase === "results" ? null : room.draw.roundIndex,
+              total: DRAW_ROUNDS,
+              prompt:
+                room.phase === "results"
+                  ? null
+                  : (room.draw.prompts[room.draw.roundIndex] ?? null),
+              endsAt: room.draw.endsAt,
+              submittedPlayerIds: Object.keys(room.draw.drawings),
+              reveal:
+                room.phase === "reveal"
+                  ? {
+                      prompt: room.draw.prompts[room.draw.roundIndex],
+                      drawings: { ...room.draw.drawings },
+                    }
+                  : null,
+              history:
+                room.phase === "results"
+                  ? room.draw.history.map((entry) => ({
+                      prompt: entry.prompt,
+                      drawings: { ...entry.drawings },
+                    }))
+                  : null,
+            }
+          : null,
     };
   }
 
@@ -463,6 +518,33 @@ export class RoomEngine {
 
   private beginGame(room: Room): void {
     const game = room.selectedGame!;
+    for (const player of room.players) {
+      player.score = 0;
+    }
+    room.emptySince = null;
+
+    if (game === "draw") {
+      const prompts = this.pickDrawPrompts();
+      room.questions = [];
+      room.phase = "playing";
+      room.roundIndex = 0;
+      room.subjectId = null;
+      room.answers = {};
+      room.reveal = null;
+      room.frekansHistory = [];
+      room.roundEndsAt = null;
+      room.draw = {
+        roundIndex: 0,
+        prompts,
+        drawings: {},
+        endsAt: this.now() + this.drawRoundMs,
+        history: [],
+      };
+      this.scheduleDrawEnd(room.code, room);
+      return;
+    }
+
+    room.draw = null;
     const pool =
       game === "frekans"
         ? this.frekansQuestions
@@ -480,14 +562,117 @@ export class RoomEngine {
     room.roundEndsAt = this.isMatchGame(room)
       ? this.now() + this.frekansRoundMs
       : null;
-    for (const player of room.players) {
-      player.score = 0;
-    }
-    room.emptySince = null;
 
     if (this.isMatchGame(room)) {
       this.scheduleFrekansEnd(room.code, room);
     }
+  }
+
+  private pickDrawPrompts(): string[] {
+    if (this.drawPrompts.length < DRAW_ROUNDS) {
+      throw new GameError("Çizim kelimeleri hazırlanamadı.");
+    }
+    const shuffled = [...this.drawPrompts];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, DRAW_ROUNDS);
+  }
+
+  submitDrawing(code: string, playerId: string, image: string): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    const draw = room.draw;
+    if (room.selectedGame !== "draw" || !draw) {
+      throw new GameError("Şu an çizim yapılmıyor.");
+    }
+    if (room.phase !== "playing") {
+      throw new GameError("Şu an çizim gönderilemez.");
+    }
+    if (draw.endsAt !== null && this.now() >= draw.endsAt) {
+      throw new GameError("Süre doldu.");
+    }
+    if (draw.drawings[playerId] !== undefined) {
+      throw new GameError("Çizimini zaten gönderdin 🎨");
+    }
+    if (typeof image !== "string" || image.length > 300_000) {
+      throw new GameError("Çizim gönderilemedi.");
+    }
+
+    draw.drawings[playerId] = image;
+    if (Object.keys(draw.drawings).length >= 2) {
+      this.finalizeDrawRound(code, room);
+    }
+    return this.getSnapshot(code)!;
+  }
+
+  private scheduleDrawEnd(code: string, room: Room): void {
+    this.clearTimer(code);
+    const draw = room.draw;
+    if (!draw || draw.endsAt === null) return;
+    const delay = Math.max(0, draw.endsAt - this.now());
+    const timer = setTimeout(() => {
+      this.timers.delete(code);
+      const current = this.rooms.get(code);
+      if (
+        !current ||
+        current.phase !== "playing" ||
+        current.selectedGame !== "draw"
+      ) {
+        return;
+      }
+      this.finalizeDrawRound(code, current);
+      this.onAutoAdvance?.(code);
+    }, delay);
+    timer.unref?.();
+    this.timers.set(code, timer);
+  }
+
+  private finalizeDrawRound(code: string, room: Room): void {
+    const draw = room.draw;
+    if (!draw || room.phase !== "playing") return;
+    this.clearTimer(code);
+    const prompt = draw.prompts[draw.roundIndex];
+    draw.history.push({ prompt, drawings: { ...draw.drawings } });
+    draw.endsAt = null;
+    room.phase = "reveal";
+    this.scheduleDrawReveal(code, room);
+  }
+
+  private scheduleDrawReveal(code: string, room: Room): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(code);
+      const current = this.rooms.get(code);
+      if (
+        !current ||
+        current.phase !== "reveal" ||
+        current.selectedGame !== "draw" ||
+        !current.draw
+      ) {
+        return;
+      }
+      const draw = current.draw;
+      if (draw.roundIndex + 1 >= DRAW_ROUNDS) {
+        current.phase = "results";
+        current.roundIndex = null;
+        current.subjectId = null;
+        current.questions = [];
+        current.answers = {};
+        current.reveal = null;
+        draw.endsAt = null;
+        draw.drawings = {};
+      } else {
+        draw.roundIndex += 1;
+        draw.drawings = {};
+        draw.endsAt = this.now() + this.drawRoundMs;
+        current.phase = "playing";
+        this.scheduleDrawEnd(code, current);
+      }
+      this.onAutoAdvance?.(code);
+    }, this.drawRevealMs);
+    timer.unref?.();
+    this.timers.set(code, timer);
   }
 
   private isMatchGame(room: Room): boolean {

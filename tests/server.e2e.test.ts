@@ -97,7 +97,12 @@ describe("Socket.IO sunucusu", () => {
   }
 
   async function setupSockets() {
-    server = createGameServer({ revealDelayMs: 20, frekansRoundMs: 80 });
+    server = createGameServer({
+      revealDelayMs: 20,
+      frekansRoundMs: 80,
+      drawRoundMs: 300,
+      drawRevealMs: 30,
+    });
     await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
     port = (server.httpServer.address() as AddressInfo).port;
   }
@@ -309,6 +314,43 @@ describe("Socket.IO sunucusu", () => {
     const reveal = await revealP;
     expect(reveal.reveal).toMatchObject({ mode: "kim-daha", matched: true });
     expect(reveal.frekansSummary?.matched).toBe(1);
+  });
+
+  it("aynı anda çiz oyununda çizimleri saklar ve reveal eder", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+    await selectGame(A, "draw");
+
+    const startP = waitForState(A, (s) => s.phase === "playing");
+    A.emit("game:start");
+    const started = await startP;
+    expect(started.selectedGame).toBe("draw");
+    expect(started.draw?.prompt).toBeTruthy();
+
+    const partialP = waitForState(
+      A,
+      (s) => s.draw?.submittedPlayerIds.length === 1,
+    );
+    const imageA = "data:image/jpeg;base64,AAAA";
+    const imageB = "data:image/jpeg;base64,BBBB";
+    A.emit("draw:submit", { image: imageA });
+    const partial = await partialP;
+    expect(partial.draw?.reveal).toBeNull();
+    expect(JSON.stringify(partial)).not.toContain(imageA);
+
+    const revealP = waitForState(A, (s) => s.draw?.reveal !== null);
+    B.emit("draw:submit", { image: imageB });
+    const reveal = await revealP;
+    expect(reveal.draw?.reveal?.drawings).toEqual({
+      [a.joined.playerId]: imageA,
+      [b.joined.playerId]: imageB,
+    });
   });
 
   it("odaya özel sohbeti iki cihaza anlık yayınlar", async () => {

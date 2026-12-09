@@ -865,7 +865,7 @@ h3 {
 
 .game-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.925fr 0.925fr;
+  grid-template-columns: 1.15fr repeat(3, 0.925fr);
   gap: 1.1rem;
 }
 
@@ -2363,6 +2363,298 @@ h3 {
   text-transform: uppercase;
 }
 
+/* ---------- Draw ---------- */
+
+.draw-heading {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.draw-heading h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.draw-prompt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.draw-prompt span {
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.draw-prompt strong {
+  padding: 0.25rem 0.75rem;
+  background: var(--gold);
+  border: 1.5px solid rgba(122, 86, 16, 0.15);
+  border-radius: var(--radius-pill);
+  color: #6d4d0e;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  transform: rotate(-1deg);
+}
+
+.draw-timer {
+  margin: 0.8rem 0;
+}
+
+.draw-partner-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--mint);
+  border: 1.5px solid rgba(47, 122, 95, 0.25);
+  border-radius: 14px;
+  color: #226b54;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.draw-board {
+  padding: 0.8rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow-soft);
+}
+
+.draw-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.draw-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+
+.draw-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-right: 0.55rem;
+  border-right: 1px solid var(--line);
+}
+
+.draw-color {
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: 2px solid var(--white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--line);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.draw-color:hover {
+  transform: scale(1.1);
+}
+
+.draw-color.is-active {
+  box-shadow: 0 0 0 3px var(--rose);
+  transform: scale(1.08);
+}
+
+.draw-color--eraser {
+  background: var(--cream-deep);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.draw-size {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: var(--cream);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+}
+
+.draw-size span {
+  display: block;
+  max-width: 1.3rem;
+  max-height: 1.3rem;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.draw-size.is-active {
+  background: var(--blush);
+  border-color: var(--rose-button);
+}
+
+.draw-submit {
+  margin-left: auto;
+}
+
+.draw-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  text-align: center;
+}
+
+.draw-preview img {
+  width: min(100%, 600px);
+  height: auto;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+}
+
+.draw-preview p {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.draw-preview--wait {
+  min-height: 18rem;
+  align-content: center;
+}
+
+.draw-preview--wait span {
+  font-size: 2.5rem;
+}
+
+.draw-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.draw-card {
+  margin: 0;
+  padding: 0.65rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+.draw-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  background: var(--white);
+  border-radius: 13px;
+  object-fit: contain;
+}
+
+.draw-card__empty {
+  display: grid;
+  place-items: center;
+  gap: 0.3rem;
+  aspect-ratio: 3 / 2;
+  background: var(--cream-deep);
+  border: 1.5px dashed var(--line);
+  border-radius: 13px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.draw-card__empty span:first-child {
+  font-size: 1.8rem;
+}
+
+.draw-card figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.draw-card figcaption small {
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.draw-reveal-progress span {
+  animation-duration: 6000ms;
+}
+
+.draw-results {
+  width: min(980px, calc(100% - 2.5rem));
+}
+
+.draw-gallery {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.draw-gallery__round {
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1.5px solid var(--line);
+  border-radius: 24px;
+}
+
+.draw-gallery__label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.draw-gallery__label strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (max-width: 480px) {
+  .draw-submit {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .draw-toolbar__group {
+    padding-right: 0.35rem;
+  }
+}
+
 /* ---------- Room game list ---------- */
 
 .room-games {
@@ -2427,11 +2719,6 @@ button.room-game:hover:not(:disabled) {
   box-shadow: 0 0 0 3px rgba(233, 101, 134, 0.12);
 }
 
-.room-game--soon {
-  background: rgba(255, 248, 243, 0.55);
-  opacity: 0.78;
-}
-
 .room-game__tag {
   align-self: flex-start;
   padding: 0.2rem 0.5rem;
@@ -2445,11 +2732,6 @@ button.room-game:hover:not(:disabled) {
 .room-game.is-selected .room-game__tag {
   background: var(--rose-button);
   color: var(--white);
-}
-
-.room-game__tag--soon {
-  background: var(--cream-deep);
-  color: var(--ink-soft);
 }
 
 .room-game__emoji {

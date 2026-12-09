@@ -3,12 +3,15 @@ import type { AvatarId } from "./avatars";
 export const TOTAL_ROUNDS = 6;
 export const REVEAL_DELAY_MS = 3200;
 export const FREKANS_ROUND_MS = 15000;
+export const DRAW_ROUNDS = 3;
+export const DRAW_ROUND_MS = 60000;
+export const DRAW_REVEAL_MS = 6000;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
 export type GameMode = "test" | "classic";
-export type GameId = "know-me" | "frekans" | "kim-daha";
+export type GameId = "know-me" | "frekans" | "kim-daha" | "draw";
 
 export type Question = {
   id: string;
@@ -68,6 +71,21 @@ export type FrekansSummary = {
   history: FrekansRoundResult[];
 };
 
+export type DrawRoundResult = {
+  prompt: string;
+  drawings: Record<string, string>;
+};
+
+export type DrawSnapshot = {
+  roundIndex: number | null;
+  total: number;
+  prompt: string | null;
+  endsAt: number | null;
+  submittedPlayerIds: string[];
+  reveal: DrawRoundResult | null;
+  history: DrawRoundResult[] | null;
+};
+
 export type ChatMessage = {
   id: string;
   playerId: string;
@@ -89,6 +107,7 @@ export type RoomSnapshot = {
   answeredPlayerIds: string[];
   reveal: Reveal | null;
   frekansSummary: FrekansSummary | null;
+  draw: DrawSnapshot | null;
 };
 
 export type AnswerPayload = { optionIndex: number } | { text: string };
@@ -105,6 +124,7 @@ export type ClientToServerEvents = {
   "game:judge": (payload: { correct: boolean }) => void;
   "game:again": () => void;
   "game:lobby": () => void;
+  "draw:submit": (payload: { image: string }) => void;
   "room:leave": () => void;
 };
 

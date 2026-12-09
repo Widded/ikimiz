@@ -5,6 +5,7 @@ import express, { type Express } from "express";
 import { Server, type Socket } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "../shared/types";
 import { GameError } from "../shared/errors";
+import { DRAW_PROMPTS } from "./drawPrompts";
 import { FREKANS_QUESTIONS } from "./frekansQuestions";
 import { resolveClientIp } from "./ip";
 import { KIM_DAHA_QUESTIONS } from "./kimDahaQuestions";
@@ -16,6 +17,7 @@ import {
   normalizeAvatar,
   normalizeChatText,
   normalizeCode,
+  normalizeDrawing,
   normalizeGameId,
   normalizeMode,
   normalizeName,
@@ -38,6 +40,8 @@ export type GameServer = {
 export type GameServerOptions = {
   revealDelayMs?: number;
   frekansRoundMs?: number;
+  drawRoundMs?: number;
+  drawRevealMs?: number;
   rateLimitMax?: number;
   rateLimitMaxKeys?: number;
   trustedProxyHops?: number;
@@ -53,6 +57,9 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     frekansQuestions: FREKANS_QUESTIONS,
     kimDahaQuestions: KIM_DAHA_QUESTIONS,
     frekansRoundMs: options.frekansRoundMs,
+    drawPrompts: DRAW_PROMPTS,
+    drawRoundMs: options.drawRoundMs,
+    drawRevealMs: options.drawRevealMs,
     onAutoAdvance: (code) => broadcast(code),
   });
   const activeSockets = new Map<string, string>();
@@ -219,6 +226,15 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           token: session.token,
         });
         broadcast(session.code);
+      });
+    });
+
+    socket.on("draw:submit", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const image = normalizeDrawing(readPayload(payload, "image"));
+        engine.submitDrawing(code, playerId, image);
+        broadcast(code);
       });
     });
 

@@ -288,6 +288,17 @@ export function HomeScreen({
                 Odayı kur →
               </a>
             </article>
+            <article className="game-card game-card--live">
+              <span className="game-card__tag">şimdi oynanabilir</span>
+              <div className="game-card__emoji" aria-hidden="true">
+                🎨
+              </div>
+              <h3>Aynı Anda Çiz</h3>
+              <p>Aynı kelimeyi 60 saniyede çizin; sonra çizimleri yan yana görün.</p>
+              <a className="game-card__link" href="#oyna">
+                Odayı kur →
+              </a>
+            </article>
           </div>
         </section>
       </main>

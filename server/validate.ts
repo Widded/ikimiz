@@ -49,7 +49,12 @@ export function normalizeToken(raw: unknown): string {
 }
 
 export function normalizeGameId(raw: unknown): GameId {
-  if (raw !== "know-me" && raw !== "frekans" && raw !== "kim-daha") {
+  if (
+    raw !== "know-me" &&
+    raw !== "frekans" &&
+    raw !== "kim-daha" &&
+    raw !== "draw"
+  ) {
     throw new GameError("Bu oyun henüz oynanamıyor.");
   }
   return raw;
@@ -58,6 +63,16 @@ export function normalizeGameId(raw: unknown): GameId {
 export function normalizeMode(raw: unknown): GameMode {
   if (raw !== "test" && raw !== "classic") {
     throw new GameError("Oyun modu geçersiz.");
+  }
+  return raw;
+}
+
+export function normalizeDrawing(raw: unknown): string {
+  if (typeof raw !== "string" || raw.length > 300_000) {
+    throw new GameError("Çizim gönderilemedi.");
+  }
+  if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(raw)) {
+    throw new GameError("Çizim formatı geçersiz.");
   }
   return raw;
 }

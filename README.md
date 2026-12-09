@@ -7,6 +7,8 @@ Oyunlar:
 - **Frekans** — aynı soruya ikiniz de gizli cevap; aynı cevap uyum kazandırır.
 - **Kim Daha?** — “Kim daha güzel?”, “Kim daha tatlı?” gibi sorularda ikinizden
   birini seçersiniz; aynı kişiyi seçerseniz uyum artar.
+- **Aynı Anda Çiz** — üç kelime, her biri için 60 saniye; ikiniz de aynı kelimeyi
+  çizersiniz, sonra çizimler yan yana açılır. Kazanan yok, galeri sizin.
 
 ## Nasıl çalışır?
 
@@ -30,6 +32,10 @@ Oyunlar:
   eşleşmemiş sayılır. Sonuçta uyum yüzdesi ve ayrıştığınız sorular listelenir.
 - 6 tur sonunda skorlar/uyum görünür. Sonuç ekranında “Bir tur daha” aynı oyunu
   yeniden başlatır; oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
+- **Aynı Anda Çiz** 3 tur sürer. Her turda ikinize de aynı kelime gelir ve 60 saniye
+  içinde çizersiniz. İkiniz de gönderince (veya süre dolunca) çizimler altı saniyeliğine
+  yan yana açılır; ardından sıradaki kelimeye geçilir. Sonuçta üç turun galerisi görünür.
+  Çizimler tarayıcıda üretilen JPEG data URL'leri olarak yalnızca bellekte tutulur.
 
 ## Geliştirme
 
@@ -72,11 +78,14 @@ istemci başlığı taklit edebilir.
 
 - React 19 + Vite + TypeScript, özel CSS (UI kütüphanesi yok).
 - Node + Express + Socket.IO; sunucu otoriter.
-- Odalar bellekte tutulur. Veritabanı, hesap, sohbet, dosya yükleme ve analitik yok.
+- Odalar bellekte tutulur. Veritabanı, hesap, dosya depolama ve analitik yok.
 - 24 soruluk sabit havuz; aynı odada havuz tükenene kadar soru tekrar etmez.
 - Oda başına 2 oyuncu; IP başına saatte 10 oda sınırı.
 - Sohbet: metin, mesaj başına 240 karakter, son 50 mesaj, oyuncu başına dakikada
   30 mesaj. Kalıcı değildir; moderasyon/şikayet akışı yoktur.
+- Çizim: oyuncu başına data URL, yaklaşık 300 KB üst sınır; görseller diske yazılmaz,
+  oda bellekte kaldığı sürece yaşar. Üç turun çizimleri sonuç ekranından sonra da
+  oda kapanana kadar saklanır.
 - Üretimde tek servis: Express, `dist/` istemcisini ve Socket.IO'yu aynı porttan sunar.
 
 ## Sınırlar (v1)

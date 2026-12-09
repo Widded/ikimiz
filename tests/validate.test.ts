@@ -3,6 +3,7 @@ import {
   normalizeAnswerText,
   normalizeAvatar,
   normalizeChatText,
+  normalizeDrawing,
   normalizeCode,
   normalizeGameId,
   normalizeMode,
@@ -77,6 +78,7 @@ describe("normalizeGameId", () => {
     expect(normalizeGameId("know-me")).toBe("know-me");
     expect(normalizeGameId("frekans")).toBe("frekans");
     expect(normalizeGameId("kim-daha")).toBe("kim-daha");
+    expect(normalizeGameId("draw")).toBe("draw");
   });
 
   it("henüz olmayan oyunu reddeder", () => {
@@ -128,6 +130,23 @@ describe("normalizeChatText", () => {
 
   it("metin olmayan değeri reddeder", () => {
     expect(() => normalizeChatText(5)).toThrow("1–240");
+  });
+});
+
+describe("normalizeDrawing", () => {
+  it("data URL çizimini kabul eder", () => {
+    const image = `data:image/jpeg;base64,${"a".repeat(20)}`;
+    expect(normalizeDrawing(image)).toBe(image);
+  });
+
+  it("farklı formatı ve aşırı büyük veriyi reddeder", () => {
+    expect(() => normalizeDrawing("https://example.com/x.png")).toThrow("format");
+    expect(() =>
+      normalizeDrawing(`data:image/svg+xml;base64,${"a".repeat(20)}`),
+    ).toThrow("format");
+    expect(() =>
+      normalizeDrawing(`data:image/jpeg;base64,${"a".repeat(300_001)}`),
+    ).toThrow("Çizim");
   });
 });
 
