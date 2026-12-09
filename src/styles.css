@@ -2661,6 +2661,500 @@ h3 {
   }
 }
 
+/* ---------- Date auction ---------- */
+
+.date-heading {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.date-heading h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.date-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.date-meta .is-active {
+  color: var(--rose-button);
+}
+
+.date-card {
+  --date-tint: var(--cream);
+  --date-accent: var(--rose-button);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 1.35rem 1.1rem;
+  background: var(--date-tint);
+  border: 1.5px solid var(--line);
+  border-radius: 26px;
+  box-shadow: var(--shadow-soft);
+  text-align: center;
+}
+
+.date-card--mekan {
+  --date-tint: rgba(123, 156, 255, 0.16);
+  --date-accent: #4d6fd6;
+}
+
+.date-card--aktivite {
+  --date-tint: rgba(79, 182, 143, 0.16);
+  --date-accent: #2f7a5f;
+}
+
+.date-card--yeme-icme {
+  --date-tint: rgba(255, 201, 77, 0.22);
+  --date-accent: #8a6500;
+}
+
+.date-card--romantik {
+  --date-tint: rgba(233, 101, 134, 0.16);
+  --date-accent: #c23e63;
+}
+
+.date-card--final {
+  --date-tint: rgba(147, 112, 219, 0.16);
+  --date-accent: #6c4aa8;
+}
+
+.date-card__category {
+  padding: 0.2rem 0.55rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--date-accent);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.date-card__emoji {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.date-card h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  font-weight: 600;
+}
+
+.date-card p {
+  max-width: 28rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.date-budgets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.date-budget {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  background: var(--cream);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+}
+
+.date-budget.is-turn {
+  border-color: var(--rose-button);
+  box-shadow: 0 0 0 3px rgba(233, 101, 134, 0.12);
+}
+
+.date-budget__avatar {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.date-budget strong {
+  overflow: hidden;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-budget small {
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.date-bid-panel {
+  margin-top: 0.9rem;
+  padding: 1rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow-soft);
+}
+
+.date-bid-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+}
+
+.date-bid-panel__head h2 {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.date-bid-panel__head p {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.date-bid-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.date-bid-button {
+  display: grid;
+  gap: 0.1rem;
+  min-height: 3.4rem;
+  padding: 0.5rem;
+  background: var(--cream);
+  border: 1.5px solid var(--line);
+  border-radius: 13px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.date-bid-button strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.date-bid-button span {
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.date-bid-button:not(:disabled):hover {
+  background: var(--blush);
+  border-color: var(--rose-button);
+}
+
+.date-bid-button:disabled {
+  opacity: 0.45;
+}
+
+.date-bid-button--open {
+  grid-column: 1 / -1;
+}
+
+.date-pass {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.date-waiting {
+  margin-top: 0.8rem;
+  padding: 0.75rem;
+  background: var(--cream);
+  border-radius: 13px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.date-note {
+  margin-top: 0.65rem;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.date-offline {
+  margin-top: 0.7rem;
+  color: #9a6a16;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.date-reveal {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  text-align: center;
+}
+
+.date-reveal__result {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.date-reveal__result strong {
+  color: var(--rose);
+}
+
+.date-reveal__next {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.date-results {
+  width: min(1040px, calc(100% - 2.5rem));
+}
+
+.date-scores {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.date-score {
+  min-width: 9rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--cream);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  text-align: center;
+}
+
+.date-score strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 600;
+}
+
+.date-score small {
+  color: var(--ink-soft);
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.date-plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1.2rem;
+  text-align: left;
+}
+
+.date-plan {
+  min-width: 0;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1.5px solid var(--line);
+  border-radius: 24px;
+}
+
+.date-plan--partner {
+  border-color: rgba(233, 101, 134, 0.32);
+}
+
+.date-plan h2 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.date-plan__groups {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.7rem;
+}
+
+.date-plan__label {
+  color: var(--ink-soft);
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.date-plan__cards {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.date-plan__empty {
+  margin-top: 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.date-card--plan {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.15rem 0.55rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-left: 4px solid var(--date-accent);
+  border-radius: 14px;
+  box-shadow: none;
+  text-align: left;
+}
+
+.date-card--plan .date-card__emoji {
+  grid-row: 1 / 3;
+  font-size: 1.55rem;
+}
+
+.date-card--plan h3 {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.date-card--plan p {
+  max-width: none;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.date-rating {
+  width: min(520px, 100%);
+  margin: 1.2rem auto 0;
+  padding: 1rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow-soft);
+}
+
+.date-rating h2 {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.date-rating__hint {
+  margin-top: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.date-rating__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+
+.date-rating__button {
+  min-height: 2.8rem;
+  background: var(--cream);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.date-rating__button.is-selected {
+  background: var(--rose-button);
+  border-color: var(--rose-button);
+  color: var(--white);
+}
+
+.date-rating .btn {
+  width: 100%;
+}
+
+.date-rating-wait {
+  max-width: 520px;
+  margin: 1.2rem auto 0;
+  padding: 0.9rem;
+  background: var(--mint);
+  border: 1.5px solid rgba(47, 122, 95, 0.25);
+  border-radius: 16px;
+  color: #226b54;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.date-budget-summary {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.date-budget-summary strong {
+  color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .date-plans {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .date-budgets {
+    grid-template-columns: 1fr;
+  }
+
+  .date-bid-actions {
+    gap: 0.4rem;
+  }
+
+  .date-bid-button {
+    min-height: 3.2rem;
+  }
+
+  .date-results {
+    width: min(1040px, calc(100% - 1.5rem));
+  }
+
+  .date-rating__grid {
+    gap: 0.3rem;
+  }
+}
+
 /* ---------- Room game list ---------- */
 
 .room-games {
