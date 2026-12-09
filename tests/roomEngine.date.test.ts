@@ -44,6 +44,17 @@ function state() {
   return engine.getSnapshot(a.code)!;
 }
 
+function finishAuctionsWithBudgetOne() {
+  setup(1);
+  engine.submitBid(a.code, a.playerId, 1);
+  engine.passBid(a.code, b.playerId);
+  vi.advanceTimersByTime(500);
+  engine.submitBid(a.code, b.playerId, 1);
+  engine.passBid(a.code, a.playerId);
+  vi.advanceTimersByTime(500);
+  expect(state().date?.stage).toBe("rating");
+}
+
 describe("20 TL'ye Randevu motoru", () => {
   it("10 kart ve eşit bütçeyle açık artırmayı başlatır", () => {
     const current = state();
@@ -191,5 +202,90 @@ describe("20 TL'ye Randevu motoru", () => {
     expect(left.state?.phase).toBe("lobby");
     expect(left.state?.date).toBeNull();
     expect(left.state?.selectedGame).toBeNull();
+  });
+
+  it("puanları ikisi de verene kadar gizler ve kazananı belirler", () => {
+    finishAuctionsWithBudgetOne();
+
+    const afterA = engine.submitDateRating(a.code, a.playerId, 8);
+    expect(afterA.date?.stage).toBe("rating");
+    expect(afterA.date?.ratings).toBeNull();
+    expect(afterA.date?.ratingsSubmitted).toEqual([a.playerId]);
+
+    const afterB = engine.submitDateRating(a.code, b.playerId, 9);
+    expect(afterB.date?.stage).toBe("completed");
+    expect(afterB.date?.ratings).toEqual({
+      [a.playerId]: 8,
+      [b.playerId]: 9,
+    });
+    expect(afterB.date?.winnerPlayerId).toBe(a.playerId);
+  });
+
+  it("geçersiz ve ikinci puanı reddeder", () => {
+    finishAuctionsWithBudgetOne();
+
+    expect(() => engine.submitDateRating(a.code, a.playerId, 0)).toThrow("Puan");
+    expect(() => engine.submitDateRating(a.code, a.playerId, 11)).toThrow("Puan");
+    expect(() => engine.submitDateRating(a.code, a.playerId, 5.5)).toThrow("Puan");
+
+    engine.submitDateRating(a.code, a.playerId, 8);
+    expect(() => engine.submitDateRating(a.code, a.playerId, 9)).toThrow("zaten");
+  });
+
+  it("eşit puanda beraberlik verir", () => {
+    finishAuctionsWithBudgetOne();
+    engine.submitDateRating(a.code, a.playerId, 8);
+    const tied = engine.submitDateRating(a.code, b.playerId, 8);
+    expect(tied.date?.stage).toBe("completed");
+    expect(tied.date?.winnerPlayerId).toBeNull();
+  });
+
+  it("puanlama bitmeden tekrar oyunu ve lobiye dönüşü engeller", () => {
+    finishAuctionsWithBudgetOne();
+    expect(() => engine.playAgain(a.code, a.playerId)).toThrow("puanlama");
+    expect(() => engine.returnToLobby(a.code, a.playerId)).toThrow("puanlama");
+  });
+
+  it("tamamlanan oyunda tekrar oynayınca her şeyi sıfırlar", () => {
+    finishAuctionsWithBudgetOne();
+    engine.submitDateRating(a.code, a.playerId, 8);
+    engine.submitDateRating(a.code, b.playerId, 9);
+
+    const again = engine.playAgain(a.code, a.playerId);
+    expect(again.phase).toBe("playing");
+    expect(again.date?.stage).toBe("auction");
+    expect(again.date?.roundIndex).toBe(0);
+    expect(again.date?.budgets).toEqual({
+      [a.playerId]: 1,
+      [b.playerId]: 1,
+    });
+    expect(again.date?.collections).toEqual({
+      [a.playerId]: [],
+      [b.playerId]: [],
+    });
+    expect(again.date?.ratings).toBeNull();
+    expect(again.date?.ratingsSubmitted).toEqual([]);
+    expect(again.date?.winnerPlayerId).toBeNull();
+  });
+
+  it("tamamlanan oyundan lobiye dönünce date durumu temizlenir", () => {
+    finishAuctionsWithBudgetOne();
+    engine.submitDateRating(a.code, a.playerId, 8);
+    engine.submitDateRating(a.code, b.playerId, 9);
+
+    const lobby = engine.returnToLobby(a.code, a.playerId);
+    expect(lobby.phase).toBe("lobby");
+    expect(lobby.selectedGame).toBeNull();
+    expect(lobby.date).toBeNull();
+  });
+
+  it("yeniden bağlanma puanlama durumunu korur", () => {
+    finishAuctionsWithBudgetOne();
+    engine.submitDateRating(a.code, a.playerId, 8);
+
+    const rejoined = engine.rejoinRoom(a.code, b.token);
+    expect(rejoined.state.date?.stage).toBe("rating");
+    expect(rejoined.state.date?.ratings).toBeNull();
+    expect(rejoined.state.date?.ratingsSubmitted).toEqual([a.playerId]);
   });
 });

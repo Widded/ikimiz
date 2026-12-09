@@ -169,6 +169,7 @@ export type ClientToServerEvents = {
   "draw:submit": (payload: { image: string }) => void;
   "date:bid": (payload: { amount: number }) => void;
   "date:pass": () => void;
+  "date:rate": (payload: { score: number }) => void;
   "room:leave": () => void;
 };
 

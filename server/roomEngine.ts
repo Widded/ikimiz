@@ -367,6 +367,9 @@ export class RoomEngine {
     if (room.phase !== "results") {
       throw new GameError("Şu an lobiye dönülemez.");
     }
+    if (room.selectedGame === "date" && room.date?.stage !== "completed") {
+      throw new GameError("Önce puanlamayı tamamlayın.");
+    }
     this.clearTimer(code);
     room.phase = "lobby";
     room.roundIndex = null;
@@ -413,6 +416,9 @@ export class RoomEngine {
     this.requirePlayer(room, playerId);
     if (room.phase !== "results") {
       throw new GameError("Yeni oyun şu an başlatılamaz.");
+    }
+    if (room.selectedGame === "date" && room.date?.stage !== "completed") {
+      throw new GameError("Önce puanlamayı tamamlayın.");
     }
     this.requireTwoConnected(room);
     this.clearTimer(code);
@@ -726,6 +732,45 @@ export class RoomEngine {
       });
     } else {
       auction.turnPlayerId = other.id;
+    }
+    return this.getSnapshot(code)!;
+  }
+
+  submitDateRating(
+    code: string,
+    playerId: string,
+    score: number,
+  ): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.selectedGame !== "date" || !room.date) {
+      throw new GameError("Bu oyunda puanlama yok.");
+    }
+    if (room.phase !== "results" || room.date.stage !== "rating") {
+      throw new GameError("Şu an puan verilemez.");
+    }
+    if (!Number.isInteger(score) || score < 1 || score > 10) {
+      throw new GameError("Puan 1–10 arasında olmalı.");
+    }
+    if (room.date.ratingsSubmitted.includes(playerId)) {
+      throw new GameError("Puanını zaten gönderdin 💌");
+    }
+
+    room.date.ratings[playerId] = score;
+    room.date.ratingsSubmitted.push(playerId);
+    if (room.date.ratingsSubmitted.length >= 2) {
+      const [first, second] = room.players;
+      if (first && second) {
+        const scoreForFirst = room.date.ratings[second.id];
+        const scoreForSecond = room.date.ratings[first.id];
+        room.date.winnerPlayerId =
+          scoreForFirst === scoreForSecond
+            ? null
+            : scoreForFirst > scoreForSecond
+              ? first.id
+              : second.id;
+      }
+      room.date.stage = "completed";
     }
     return this.getSnapshot(code)!;
   }
