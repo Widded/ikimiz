@@ -460,7 +460,7 @@ export function DateResults({
             {winnerId === playerId
               ? "Senin planın daha çok beğenildi 💘"
               : winnerId
-                ? `${winnerName}'in planı daha çok beğenildi 💘`
+                ? `${winnerName} kazandı 💘`
                 : "Berabere 🫶"}
           </h1>
           <p className="results-hero__line">
