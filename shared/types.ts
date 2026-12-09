@@ -6,6 +6,7 @@ export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
+export type GameMode = "test" | "classic";
 
 export type Question = {
   id: string;
@@ -22,7 +23,8 @@ export type PublicPlayer = {
   isHost: boolean;
 };
 
-export type Reveal = {
+export type TestReveal = {
+  mode: "test";
   subjectId: string;
   guesserId: string;
   subjectAnswer: number;
@@ -30,8 +32,20 @@ export type Reveal = {
   correct: boolean;
 };
 
+export type ClassicReveal = {
+  mode: "classic";
+  subjectId: string;
+  guesserId: string;
+  subjectAnswer: string;
+  guesserAnswer: string;
+  correct: boolean | null;
+};
+
+export type Reveal = TestReveal | ClassicReveal;
+
 export type RoomSnapshot = {
   code: string;
+  mode: GameMode;
   phase: Phase;
   players: PublicPlayer[];
   roundIndex: number | null;
@@ -41,12 +55,16 @@ export type RoomSnapshot = {
   reveal: Reveal | null;
 };
 
+export type AnswerPayload = { optionIndex: number } | { text: string };
+
 export type ClientToServerEvents = {
   "room:create": (payload: { name: string; avatar: AvatarId }) => void;
   "room:join": (payload: { code: string; name: string; avatar: AvatarId }) => void;
   "room:rejoin": (payload: { code: string; token: string }) => void;
+  "room:set-mode": (payload: { mode: GameMode }) => void;
   "game:start": () => void;
-  "game:answer": (payload: { optionIndex: number }) => void;
+  "game:answer": (payload: AnswerPayload) => void;
+  "game:judge": (payload: { correct: boolean }) => void;
   "game:again": () => void;
   "room:leave": () => void;
 };

@@ -1,14 +1,19 @@
 # İkimiz
 
 Çiftlerin iki ayrı telefondan canlı oynadığı, tatlı arayüzlü mini oyun sitesi.
-İlk oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi tanıma.
+Tek oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi tanıma.
 
 ## Nasıl çalışır?
 
 - Hesap yok. Biri oda kurar, 5 harfli kodu veya davet linkini paylaşır.
 - Diğeri linke tıklayıp aynı odaya katılır.
-- İki oyuncu da aynı anda oynar; cevaplar ikisi de seçene kadar gizli kalır.
-- 6 tur sonunda skorlar ve uyum yüzdesi görünür; tek tıkla yeniden oynanır.
+- Lobide **Test** (4 seçenek) veya **Klasik** (cevabı yaz) modu seçilir.
+- İki oyuncu da aynı anda oynar; cevaplar ikisi de gönderene kadar gizli kalır.
+- Test modunda doğru tahmin otomatik puan alır. Klasik modda iki taraf da
+  cevabı yazar; cevaplar açılınca konu olan kişi “Bildi / Bilemedi” diyerek
+  puanı verir. Klasikte karar verilene kadar sıradaki soruya geçilmez.
+- 6 tur sonunda skorlar ve uyum yüzdesi görünür. Sonuç ekranında mod
+  değiştirilip tek tıkla yeniden oynanabilir.
 
 ## Geliştirme
 

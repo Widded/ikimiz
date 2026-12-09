@@ -6,6 +6,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TOTAL_ROUNDS,
+  type GameMode,
   type Phase,
   type Question,
   type Reveal,
@@ -21,16 +22,21 @@ type RoomPlayer = {
   score: number;
 };
 
+type AnswerValue =
+  | { kind: "test"; optionIndex: number }
+  | { kind: "classic"; text: string };
+
 type Room = {
   code: string;
   hostId: string;
+  mode: GameMode;
   players: RoomPlayer[];
   phase: Phase;
   roundIndex: number | null;
   questions: readonly Question[];
   usedQuestionIds: string[];
   subjectId: string | null;
-  answers: Record<string, number>;
+  answers: Record<string, AnswerValue>;
   reveal: Reveal | null;
   emptySince: number | null;
 };
@@ -72,6 +78,7 @@ export class RoomEngine {
     const room: Room = {
       code,
       hostId: player.id,
+      mode: "test",
       players: [player],
       phase: "lobby",
       roundIndex: null,
@@ -108,6 +115,16 @@ export class RoomEngine {
     return this.session(room, player);
   }
 
+  setMode(code: string, playerId: string, mode: GameMode): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.phase !== "lobby" && room.phase !== "results") {
+      throw new GameError("Mod şu an değiştirilemez.");
+    }
+    room.mode = mode;
+    return this.getSnapshot(code)!;
+  }
+
   startGame(code: string, playerId: string): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
@@ -133,6 +150,9 @@ export class RoomEngine {
   submitAnswer(code: string, playerId: string, optionIndex: number): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
+    if (room.mode !== "test") {
+      throw new GameError("Bu modda cevabı yazmalısın.");
+    }
     if (room.phase !== "playing") {
       throw new GameError("Şu an cevap verilemez.");
     }
@@ -143,7 +163,7 @@ export class RoomEngine {
       throw new GameError("Cevabını zaten verdin 💌");
     }
 
-    room.answers[playerId] = optionIndex;
+    room.answers[playerId] = { kind: "test", optionIndex };
     if (Object.keys(room.answers).length < 2) {
       return this.getSnapshot(code)!;
     }
@@ -152,19 +172,87 @@ export class RoomEngine {
     const guesser = room.players.find((p) => p.id !== subject.id)!;
     const subjectAnswer = room.answers[subject.id];
     const guesserAnswer = room.answers[guesser.id];
-    const correct = subjectAnswer === guesserAnswer;
+    if (subjectAnswer.kind !== "test" || guesserAnswer.kind !== "test") {
+      throw new GameError("Cevaplar bu moda uygun değil.");
+    }
+    const correct = subjectAnswer.optionIndex === guesserAnswer.optionIndex;
     if (correct) {
       guesser.score += 1;
     }
 
     room.phase = "reveal";
     room.reveal = {
+      mode: "test",
       subjectId: subject.id,
       guesserId: guesser.id,
-      subjectAnswer,
-      guesserAnswer,
+      subjectAnswer: subjectAnswer.optionIndex,
+      guesserAnswer: guesserAnswer.optionIndex,
       correct,
     };
+    this.scheduleAdvance(code);
+    return this.getSnapshot(code)!;
+  }
+
+  submitTextAnswer(code: string, playerId: string, text: string): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.mode !== "classic") {
+      throw new GameError("Bu modda seçeneklerden birini seçmelisin.");
+    }
+    if (room.phase !== "playing") {
+      throw new GameError("Şu an cevap verilemez.");
+    }
+    const clean = text.trim();
+    if (Array.from(clean).length < 1 || Array.from(clean).length > 80) {
+      throw new GameError("Cevap 1–80 karakter olmalı.");
+    }
+    if (room.answers[playerId] !== undefined) {
+      throw new GameError("Cevabını zaten verdin 💌");
+    }
+
+    room.answers[playerId] = { kind: "classic", text: clean };
+    if (Object.keys(room.answers).length < 2) {
+      return this.getSnapshot(code)!;
+    }
+
+    const subject = room.players[room.roundIndex! % 2];
+    const guesser = room.players.find((p) => p.id !== subject.id)!;
+    const subjectAnswer = room.answers[subject.id];
+    const guesserAnswer = room.answers[guesser.id];
+    if (subjectAnswer.kind !== "classic" || guesserAnswer.kind !== "classic") {
+      throw new GameError("Cevaplar bu moda uygun değil.");
+    }
+
+    room.phase = "reveal";
+    room.reveal = {
+      mode: "classic",
+      subjectId: subject.id,
+      guesserId: guesser.id,
+      subjectAnswer: subjectAnswer.text,
+      guesserAnswer: guesserAnswer.text,
+      correct: null,
+    };
+    return this.getSnapshot(code)!;
+  }
+
+  judgeAnswer(code: string, playerId: string, correct: boolean): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.phase !== "reveal" || room.reveal?.mode !== "classic") {
+      throw new GameError("Şu an değerlendirilecek bir cevap yok.");
+    }
+    if (room.reveal.subjectId !== playerId) {
+      throw new GameError("Tahmini yalnızca konu olan kişi değerlendirebilir.");
+    }
+    if (room.reveal.correct !== null) {
+      throw new GameError("Bu tahmin zaten değerlendirildi.");
+    }
+
+    if (correct) {
+      const guesser = room.players.find((p) => p.id === room.reveal!.guesserId);
+      if (guesser) guesser.score += 1;
+    }
+    room.reveal.correct = correct;
     this.scheduleAdvance(code);
     return this.getSnapshot(code)!;
   }
@@ -243,6 +331,7 @@ export class RoomEngine {
     if (!room) return null;
     return {
       code: room.code,
+      mode: room.mode,
       phase: room.phase,
       players: room.players.map((p) => ({
         id: p.id,
@@ -329,6 +418,7 @@ export class RoomEngine {
 
   private advanceRound(room: Room): void {
     if (room.roundIndex === null) return;
+    if (room.reveal?.mode === "classic" && room.reveal.correct === null) return;
     if (room.roundIndex + 1 >= TOTAL_ROUNDS) {
       room.phase = "results";
       room.roundIndex = null;

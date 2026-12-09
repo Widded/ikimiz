@@ -10,11 +10,14 @@ import { QUESTIONS } from "./questions";
 import { createRateLimiter } from "./rateLimit";
 import { RoomEngine } from "./roomEngine";
 import {
+  normalizeAnswerText,
   normalizeAvatar,
   normalizeCode,
+  normalizeMode,
   normalizeName,
   normalizeOptionIndex,
   normalizeToken,
+  normalizeVerdict,
 } from "./validate";
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -206,6 +209,15 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
       });
     });
 
+    socket.on("room:set-mode", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const mode = normalizeMode(readPayload(payload, "mode"));
+        engine.setMode(code, playerId, mode);
+        broadcast(code);
+      });
+    });
+
     socket.on("game:start", () => {
       respond(socket, () => {
         const { code, playerId } = context(socket);
@@ -217,8 +229,24 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     socket.on("game:answer", (payload) => {
       respond(socket, () => {
         const { code, playerId } = context(socket);
-        const optionIndex = normalizeOptionIndex(readPayload(payload, "optionIndex"));
-        engine.submitAnswer(code, playerId, optionIndex);
+        const hasText =
+          typeof payload === "object" && payload !== null && "text" in payload;
+        if (hasText) {
+          const text = normalizeAnswerText(readPayload(payload, "text"));
+          engine.submitTextAnswer(code, playerId, text);
+        } else {
+          const optionIndex = normalizeOptionIndex(readPayload(payload, "optionIndex"));
+          engine.submitAnswer(code, playerId, optionIndex);
+        }
+        broadcast(code);
+      });
+    });
+
+    socket.on("game:judge", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const correct = normalizeVerdict(readPayload(payload, "correct"));
+        engine.judgeAnswer(code, playerId, correct);
         broadcast(code);
       });
     });

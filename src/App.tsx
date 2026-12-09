@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId } from "../shared/avatars";
-import type { RoomSnapshot } from "../shared/types";
+import type { GameMode, RoomSnapshot } from "../shared/types";
 import { FloatingHearts } from "./components/FloatingHearts";
 import { Toast, type ToastMessage } from "./components/Toast";
 import { readRoomCode, updateRoomUrl } from "./lib/invite";
@@ -208,8 +208,20 @@ export default function App() {
     socket.emit("game:start");
   }
 
+  function setGameMode(mode: GameMode) {
+    socket.emit("room:set-mode", { mode });
+  }
+
   function answerQuestion(optionIndex: number) {
     socket.emit("game:answer", { optionIndex });
+  }
+
+  function answerText(text: string) {
+    socket.emit("game:answer", { text });
+  }
+
+  function judgeAnswer(correct: boolean) {
+    socket.emit("game:judge", { correct });
   }
 
   function playAgain() {
@@ -248,6 +260,9 @@ export default function App() {
           onLeave={leaveRoom}
           onStart={startGame}
           onAnswer={answerQuestion}
+          onAnswerText={answerText}
+          onJudge={judgeAnswer}
+          onSetMode={setGameMode}
           onAgain={playAgain}
           online={status === "online"}
         />

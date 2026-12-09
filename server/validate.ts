@@ -1,5 +1,6 @@
 import { AVATARS, type AvatarId } from "../shared/avatars";
 import { GameError } from "../shared/errors";
+import type { GameMode } from "../shared/types";
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
@@ -43,6 +44,32 @@ export function normalizeOptionIndex(raw: unknown): number {
 export function normalizeToken(raw: unknown): string {
   if (typeof raw !== "string" || !/^[a-f0-9]{32}$/.test(raw)) {
     throw new GameError("Oturum bilgisi geçersiz.");
+  }
+  return raw;
+}
+
+export function normalizeMode(raw: unknown): GameMode {
+  if (raw !== "test" && raw !== "classic") {
+    throw new GameError("Oyun modu geçersiz.");
+  }
+  return raw;
+}
+
+export function normalizeAnswerText(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new GameError("Cevap 1–80 karakter olmalı.");
+  }
+  const cleaned = raw.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
+  const length = Array.from(cleaned).length;
+  if (length < 1 || length > 80) {
+    throw new GameError("Cevap 1–80 karakter olmalı.");
+  }
+  return cleaned;
+}
+
+export function normalizeVerdict(raw: unknown): boolean {
+  if (typeof raw !== "boolean") {
+    throw new GameError("Geçersiz değerlendirme.");
   }
   return raw;
 }

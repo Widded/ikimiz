@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeAnswerText,
   normalizeAvatar,
   normalizeCode,
+  normalizeMode,
   normalizeName,
   normalizeOptionIndex,
   normalizeToken,
+  normalizeVerdict,
 } from "../server/validate";
 
 describe("normalizeName", () => {
@@ -64,6 +67,47 @@ describe("normalizeOptionIndex", () => {
     expect(() => normalizeOptionIndex(-1)).toThrow("Geçersiz cevap");
     expect(() => normalizeOptionIndex(1.5)).toThrow("Geçersiz cevap");
     expect(() => normalizeOptionIndex("1")).toThrow("Geçersiz cevap");
+  });
+});
+
+describe("normalizeMode", () => {
+  it("test ve classic modlarını kabul eder", () => {
+    expect(normalizeMode("test")).toBe("test");
+    expect(normalizeMode("classic")).toBe("classic");
+  });
+
+  it("bilinmeyen modu reddeder", () => {
+    expect(() => normalizeMode("hard")).toThrow("mod");
+    expect(() => normalizeMode(null)).toThrow("mod");
+  });
+});
+
+describe("normalizeAnswerText", () => {
+  it("boşlukları toparlar ve kontrol karakterlerini temizler", () => {
+    expect(normalizeAnswerText("  Yaz   mevsimi ")).toBe("Yaz mevsimi");
+    expect(normalizeAnswerText("Yaz\nmevsimi")).toBe("Yaz mevsimi");
+  });
+
+  it("1–80 karakter sınırını uygular", () => {
+    expect(() => normalizeAnswerText("   ")).toThrow("1–80");
+    expect(() => normalizeAnswerText("x".repeat(81))).toThrow("1–80");
+    expect(normalizeAnswerText("😍")).toBe("😍");
+  });
+
+  it("metin olmayan değeri reddeder", () => {
+    expect(() => normalizeAnswerText(5)).toThrow("1–80");
+  });
+});
+
+describe("normalizeVerdict", () => {
+  it("boolean değer kabul eder", () => {
+    expect(normalizeVerdict(true)).toBe(true);
+    expect(normalizeVerdict(false)).toBe(false);
+  });
+
+  it("boolean olmayan değeri reddeder", () => {
+    expect(() => normalizeVerdict("true")).toThrow("değerlendirme");
+    expect(() => normalizeVerdict(1)).toThrow("değerlendirme");
   });
 });
 

@@ -249,3 +249,24 @@ yanlış tahmin "Bu sefer bilemedin. Ama kalbin doğru yerde."; sonuç
   riski düşük tutuyor. Hesap/mod moderasyonu gerekirse sonraki sürüm.
 - Deploy ücretsiz katmanda uykuya dalabilir; ilk açılış yavaş olabilir. Uygun ödeme
   planına geçilince çözülür.
+
+## 13. Ek: Tek oyun, iki mod (2026-12-09)
+
+Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
+
+- **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
+- **Klasik:** İki oyuncu da cevabı yazar. İkisi de gönderince cevaplar açılır;
+  konu olan oyuncu tahmini görüp “Bildi / Bilemedi” der. “Bildi” ise tahmin eden
+  +1 alır. Karar verilene kadar sonraki tura geçilmez; karar sonrası 3,2 sn
+  reveal ve otomatik geçiş.
+- Mod, lobide ve sonuç ekranında seçilebilir; iki oyuncu da değiştirebilir.
+  Varsayılan Test. Sonuçta değiştirilen mod bir sonraki turda geçerli olur.
+- Klasik cevaplar 1–80 karakter, sunucuda normalize edilir; reveal öncesi
+  istemciye gönderilmez.
+- Yeni socket olayları: `room:set-mode { mode }`, `game:answer { text }`,
+  `game:judge { correct }`. Snapshot `mode` alanı ve klasik reveal'da
+  `correct: null` (karar bekleniyor) taşır.
+- Mod oyun sırasında değiştirilemez. Klasikte konu kararı beklenirken oyuncu
+  ayrılırsa oda lobiye döner; kopma durumunda jetonla dönüp karar verilebilir.
+- Testler: mod seçimi, yazılı cevap gizliliği, yalnız konunun karar vermesi,
+  karar öncesi otomatik ilerlememe, puanlama, sonuçta mod değiştirme.

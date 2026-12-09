@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AVATARS } from "../../shared/avatars";
-import { TOTAL_ROUNDS, type RoomSnapshot } from "../../shared/types";
+import {
+  TOTAL_ROUNDS,
+  type GameMode,
+  type RoomSnapshot,
+} from "../../shared/types";
 import { CopyButton } from "../components/CopyButton";
 import { Logo } from "../components/Logo";
 import { PlayerSeat } from "../components/PlayerSeat";
@@ -13,9 +17,61 @@ type Props = {
   onLeave: () => void;
   onStart: () => void;
   onAnswer: (optionIndex: number) => void;
+  onAnswerText: (text: string) => void;
+  onJudge: (correct: boolean) => void;
+  onSetMode: (mode: GameMode) => void;
   onAgain: () => void;
   online: boolean;
 };
+
+function modeLabel(mode: GameMode): string {
+  return mode === "test" ? "Test" : "Klasik";
+}
+
+function ModePicker({
+  mode,
+  onSetMode,
+  disabled,
+}: {
+  mode: GameMode;
+  onSetMode: (mode: GameMode) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="mode-picker" role="group" aria-label="Oyun modu">
+      <button
+        type="button"
+        className={`mode-option ${mode === "test" ? "is-active" : ""}`}
+        aria-pressed={mode === "test"}
+        onClick={() => onSetMode("test")}
+        disabled={disabled}
+      >
+        <span className="mode-option__icon" aria-hidden="true">
+          🔤
+        </span>
+        <span className="mode-option__text">
+          <strong>Test</strong>
+          <small>4 seçenek, hızlı</small>
+        </span>
+      </button>
+      <button
+        type="button"
+        className={`mode-option ${mode === "classic" ? "is-active" : ""}`}
+        aria-pressed={mode === "classic"}
+        onClick={() => onSetMode("classic")}
+        disabled={disabled}
+      >
+        <span className="mode-option__icon" aria-hidden="true">
+          ✍️
+        </span>
+        <span className="mode-option__text">
+          <strong>Klasik</strong>
+          <small>Cevabı yaz, konu karar verir</small>
+        </span>
+      </button>
+    </div>
+  );
+}
 
 function resultTier(percent: number) {
   if (percent === 100) {
@@ -47,8 +103,12 @@ function ResultsView({
   playerId,
   onLeave,
   onAgain,
+  onSetMode,
   online,
-}: Omit<Props, "onStart" | "onAnswer">) {
+}: Pick<
+  Props,
+  "state" | "playerId" | "onLeave" | "onAgain" | "onSetMode" | "online"
+>) {
   const totalScore = state.players.reduce((sum, player) => sum + player.score, 0);
   const percent = Math.round((totalScore / TOTAL_ROUNDS) * 100);
   const tier = resultTier(percent);
@@ -106,11 +166,19 @@ function ResultsView({
             })}
           </div>
 
+          <section className="next-mode" aria-label="Sıradaki tur modu">
+            <p className="next-mode__label">sıradaki tur</p>
+            <ModePicker mode={state.mode} onSetMode={onSetMode} disabled={!online} />
+            <p className="next-mode__note">
+              Modu değiştirip yeni turu başlatabilirsiniz.
+            </p>
+          </section>
+
           <p className="results__summary">
             {!online
               ? "Bağlantı geri gelince yeni tur başlatabilirsin."
               : bothConnected
-                ? "Skorlar yeni turda sıfırlanır; yeni turda yepyeni altı soru gelir."
+                ? "Skorlar yeni turda sıfırlanır; yepyeni altı soru gelir."
                 : "Aşkının bağlantısı geri gelince yeni tur başlatabilirsin."}
           </p>
 
@@ -183,11 +251,29 @@ function GameView({
   playerId,
   onLeave,
   onAnswer,
+  onAnswerText,
+  onJudge,
   online,
-}: Omit<Props, "onStart" | "onAgain">) {
+}: Pick<
+  Props,
+  | "state"
+  | "playerId"
+  | "onLeave"
+  | "onAnswer"
+  | "onAnswerText"
+  | "onJudge"
+  | "online"
+>) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [textAnswer, setTextAnswer] = useState("");
+  const [textPending, setTextPending] = useState(false);
+  const [judging, setJudging] = useState(false);
+  const [textError, setTextError] = useState<string | null>(null);
+
   const question = state.question;
   const reveal = state.reveal;
+  const testReveal = reveal?.mode === "test" ? reveal : null;
+  const classicReveal = reveal?.mode === "classic" ? reveal : null;
   const isSubject = state.subjectId === playerId;
   const hasAnswered = state.answeredPlayerIds.includes(playerId);
   const round = (state.roundIndex ?? 0) + 1;
@@ -205,18 +291,37 @@ function GameView({
 
   useEffect(() => {
     setSelected(null);
+    setTextAnswer("");
+    setTextPending(false);
+    setJudging(false);
+    setTextError(null);
   }, [state.roundIndex]);
 
   useEffect(() => {
-    if (!online) setSelected(null);
+    if (!online) {
+      setSelected(null);
+      setTextPending(false);
+      setJudging(false);
+    }
   }, [online]);
 
-  // Sunucu cevabı kaydederse state kilitler; kaydetmezse 6 sn sonra tekrar denenebilir.
   useEffect(() => {
     if (selected === null || hasAnswered || reveal || !online) return;
     const timer = setTimeout(() => setSelected(null), ANSWER_PENDING_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [selected, hasAnswered, reveal, online]);
+
+  useEffect(() => {
+    if (!textPending || hasAnswered || reveal || !online) return;
+    const timer = setTimeout(() => setTextPending(false), ANSWER_PENDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [textPending, hasAnswered, reveal, online]);
+
+  useEffect(() => {
+    if (!judging) return;
+    const timer = setTimeout(() => setJudging(false), ANSWER_PENDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [judging]);
 
   if (!question) {
     return (
@@ -235,15 +340,51 @@ function GameView({
     );
   }
 
-  const resultText = reveal
-    ? reveal.correct
-      ? viewerGuessed
-        ? "Taa kalbinden bildin! 💘"
-        : `${guesser?.name ?? "Aşkın"} taa kalbinden bildi! 💘`
-      : viewerGuessed
-        ? "Bu sefer bilemedin. Ama kalbin doğru yerde. 💞"
-        : `${guesser?.name ?? "Aşkın"} bu sefer bilemedi. Ama kalbi doğru yerde. 💞`
-    : "";
+  const resultText =
+    reveal && reveal.correct !== null
+      ? reveal.correct
+        ? viewerGuessed
+          ? "Taa kalbinden bildin! 💘"
+          : `${guesser?.name ?? "Aşkın"} taa kalbinden bildi! 💘`
+        : viewerGuessed
+          ? "Bu sefer bilemedin. Ama kalbin doğru yerde. 💞"
+          : `${guesser?.name ?? "Aşkın"} bu sefer bilemedi. Ama kalbi doğru yerde. 💞`
+      : "";
+
+  const hint = reveal
+    ? reveal.correct === null
+      ? isSubject
+        ? "Aşkının tahminini değerlendir."
+        : "Aşkın tahminini değerlendiriyor…"
+      : resultText
+    : isSubject
+      ? state.mode === "classic"
+        ? "Doğru cevabını yaz; aşkın tahmin edecek."
+        : "Doğru cevabı seç; aşkın seni ne kadar tanıyor, görelim."
+      : "Aşkının cevabını tahmin et. Kalbine güven.";
+
+  function submitText(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const clean = textAnswer.trim();
+    if (!online || hasAnswered || reveal || textPending) return;
+    if (Array.from(clean).length < 1) {
+      setTextError("Önce bir cevap yaz 💌");
+      return;
+    }
+    if (Array.from(clean).length > 80) {
+      setTextError("Cevap en fazla 80 karakter olabilir.");
+      return;
+    }
+    setTextError(null);
+    setTextPending(true);
+    onAnswerText(clean);
+  }
+
+  function judge(correct: boolean) {
+    if (!online || judging || !classicReveal || classicReveal.correct !== null) return;
+    setJudging(true);
+    onJudge(correct);
+  }
 
   return (
     <div className="room-page game-page">
@@ -251,7 +392,9 @@ function GameView({
       <main className="game" aria-labelledby="question-title">
         <p className="sr-only" aria-live="polite">
           {reveal
-            ? resultText
+            ? reveal.correct === null
+              ? "Cevaplar açıldı. Tahmin değerlendiriliyor."
+              : resultText
             : `Soru ${round} / ${TOTAL_ROUNDS}. ${
                 isSubject ? "Senin hakkında." : "Aşkın hakkında."
               }`}
@@ -276,6 +419,11 @@ function GameView({
           ))}
         </div>
 
+        <p className="game-mode-chip">
+          <span aria-hidden="true">{state.mode === "test" ? "🔤" : "✍️"}</span>
+          {modeLabel(state.mode)} modu
+        </p>
+
         {partnerOffline && (
           <p className="game-wait-banner">
             <span className="pulse-dot" aria-hidden="true" />
@@ -283,8 +431,12 @@ function GameView({
           </p>
         )}
 
-        <section className={`question-card ${reveal ? "is-reveal" : ""}`}>
-          {reveal && reveal.correct && (
+        <section
+          className={`question-card ${reveal ? "is-reveal" : ""} ${
+            state.mode === "classic" ? "question-card--classic" : ""
+          }`}
+        >
+          {reveal?.correct === true && (
             <div className="heart-burst" aria-hidden="true">
               {Array.from({ length: 9 }, (_, index) => (
                 <span key={index} className={`heart-burst__piece heart-burst__piece--${index + 1}`}>
@@ -304,84 +456,210 @@ function GameView({
           <h1 id="question-title" className="question-card__question">
             {question.text}
           </h1>
-          <p className="question-card__hint">
-            {reveal
-              ? resultText
-              : isSubject
-                ? "Doğru cevabı seç; aşkın seni ne kadar tanıyor, görelim."
-                : "Aşkının cevabını tahmin et. Kalbine güven."}
-          </p>
+          <p className="question-card__hint">{hint}</p>
 
-          <div className="option-grid">
-            {question.options.map((option, index) => {
-              const isTruth = reveal?.subjectAnswer === index;
-              const isGuess = reveal?.guesserAnswer === index;
-              const isMatch = isTruth && isGuess;
-              const classes = [
-                "option",
-                !reveal && selected === index ? "is-selected" : "",
-                !reveal && hasAnswered ? "is-locked" : "",
-                isTruth ? "is-truth" : "",
-                isGuess && !isTruth ? "is-guess" : "",
-                isMatch ? "is-match" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
+          {state.mode === "test" && (
+            <>
+              <div className="option-grid">
+                {question.options.map((option, index) => {
+                  const isTruth = testReveal?.subjectAnswer === index;
+                  const isGuess = testReveal?.guesserAnswer === index;
+                  const isMatch = isTruth && isGuess;
+                  const classes = [
+                    "option",
+                    !reveal && selected === index ? "is-selected" : "",
+                    !reveal && hasAnswered ? "is-locked" : "",
+                    isTruth ? "is-truth" : "",
+                    isGuess && !isTruth ? "is-guess" : "",
+                    isMatch ? "is-match" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
 
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  className={classes}
-                  disabled={!pickable}
-                  onClick={() => {
-                    if (!pickable) return;
-                    setSelected(index);
-                    onAnswer(index);
-                  }}
-                >
-                  <span className="option__key" aria-hidden="true">
-                    {String.fromCharCode(65 + index)}
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      className={classes}
+                      disabled={!pickable}
+                      onClick={() => {
+                        if (!pickable) return;
+                        setSelected(index);
+                        onAnswer(index);
+                      }}
+                    >
+                      <span className="option__key" aria-hidden="true">
+                        {String.fromCharCode(65 + index)}
+                      </span>
+                      <span className="option__label">{option}</span>
+                      {reveal && (isTruth || isGuess) && (
+                        <span className="option__tag">
+                          {isMatch
+                            ? "ikiniz de 💘"
+                            : isTruth
+                              ? "gerçek cevap"
+                              : "tahmin"}
+                        </span>
+                      )}
+                      {!reveal && selected === index && (
+                        <span className="option__tag">seçtin</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!reveal && hasAnswered && (
+                <p className="waiting-note">
+                  <span className="waiting-note__heart" aria-hidden="true">
+                    💌
                   </span>
-                  <span className="option__label">{option}</span>
-                  {reveal && (isTruth || isGuess) && (
-                    <span className="option__tag">
-                      {isMatch ? "ikiniz de 💘" : isTruth ? "gerçek cevap" : "tahmin"}
-                    </span>
-                  )}
-                  {!reveal && selected === index && (
-                    <span className="option__tag">seçtin</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  Cevabın kaydedildi. Aşkın da seçince açılacak
+                  <span className="waiting-dots" aria-hidden="true">
+                    <span>.</span>
+                    <span>.</span>
+                    <span>.</span>
+                  </span>
+                </p>
+              )}
 
-          {!reveal && hasAnswered && (
-            <p className="waiting-note">
-              <span className="waiting-note__heart" aria-hidden="true">
-                💌
-              </span>
-              Cevabın kaydedildi. Aşkın da seçince açılacak
-              <span className="waiting-dots" aria-hidden="true">
-                <span>.</span>
-                <span>.</span>
-                <span>.</span>
-              </span>
-            </p>
+              {reveal && (
+                <div className="reveal-progress" aria-hidden="true">
+                  <span />
+                </div>
+              )}
+            </>
           )}
 
-          {reveal && (
-            <div className="reveal-progress" aria-hidden="true">
-              <span />
+          {state.mode === "classic" && !reveal && (
+            <form className="classic-form" onSubmit={submitText}>
+              <label className="classic-form__label" htmlFor="classic-answer">
+                {isSubject ? "Senin cevabın" : "Tahminin"}
+              </label>
+              <div className="classic-form__row">
+                <input
+                  id="classic-answer"
+                  className="input classic-form__input"
+                  value={textAnswer}
+                  onChange={(event) => setTextAnswer(event.target.value)}
+                  maxLength={80}
+                  placeholder={isSubject ? "Doğru cevabın…" : "Aşkının cevabı…"}
+                  autoComplete="off"
+                  disabled={!online || hasAnswered || textPending}
+                />
+                <button
+                  type="submit"
+                  className="btn btn--primary classic-form__submit"
+                  disabled={
+                    !online ||
+                    hasAnswered ||
+                    textPending ||
+                    textAnswer.trim().length === 0
+                  }
+                >
+                  {textPending ? "Gönderiliyor…" : "Gönder 💌"}
+                </button>
+              </div>
+              {textError && (
+                <p className="form-error" role="alert">
+                  {textError}
+                </p>
+              )}
+              <p className="classic-form__hint">
+                {isSubject
+                  ? "Kısa ve net yaz; aşkın tahmin edecek."
+                  : "Aklına ilk geleni yaz, gerisi kalbine kalsın."}
+              </p>
+              {hasAnswered && (
+                <p className="waiting-note">
+                  <span className="waiting-note__heart" aria-hidden="true">
+                    💌
+                  </span>
+                  Cevabın kaydedildi. Aşkın da yazınca açılacak
+                  <span className="waiting-dots" aria-hidden="true">
+                    <span>.</span>
+                    <span>.</span>
+                    <span>.</span>
+                  </span>
+                </p>
+              )}
+            </form>
+          )}
+
+          {classicReveal && (
+            <div className="classic-reveal">
+              <div className="answer-cards">
+                <article
+                  className={`answer-card answer-card--truth ${
+                    classicReveal.correct === true ? "is-match" : ""
+                  }`}
+                >
+                  <span>{isSubject ? "senin cevabın" : "aşkının cevabı"}</span>
+                  <p>{classicReveal.subjectAnswer}</p>
+                </article>
+                <article
+                  className={`answer-card answer-card--guess ${
+                    classicReveal.correct === true ? "is-match" : ""
+                  }`}
+                >
+                  <span>{isSubject ? "aşkının tahmini" : "senin tahminin"}</span>
+                  <p>{classicReveal.guesserAnswer}</p>
+                </article>
+              </div>
+
+              {classicReveal.correct === null ? (
+                isSubject ? (
+                  <div className="judge-actions">
+                    <p className="judge-actions__label">Tahmin doğru mu?</p>
+                    <div className="judge-actions__buttons">
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        onClick={() => judge(true)}
+                        disabled={judging || !online}
+                      >
+                        Bildi 💘
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--soft"
+                        onClick={() => judge(false)}
+                        disabled={judging || !online}
+                      >
+                        Bilemedi 💔
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="judge-wait">
+                    <span className="waiting-note__heart" aria-hidden="true">
+                      💌
+                    </span>
+                    Aşkın tahmini değerlendiriyor
+                    <span className="waiting-dots" aria-hidden="true">
+                      <span>.</span>
+                      <span>.</span>
+                      <span>.</span>
+                    </span>
+                  </p>
+                )
+              ) : (
+                <div className="reveal-progress" aria-hidden="true">
+                  <span />
+                </div>
+              )}
             </div>
           )}
         </section>
 
         <p className="game-footnote">
           {reveal
-            ? "Sıradaki soru geliyor…"
-            : "Cevaplar ikiniz de seçene kadar gizli kalır 💌"}
+            ? reveal.correct === null
+              ? "Aşkın karar verince sıradaki soru gelir 💌"
+              : "Sıradaki soru geliyor…"
+            : state.mode === "classic"
+              ? "Yazdığın cevap, ikiniz de gönderene kadar gizli kalır 💌"
+              : "Cevaplar ikiniz de seçene kadar gizli kalır 💌"}
         </p>
       </main>
     </div>
@@ -394,6 +672,9 @@ export function RoomScreen({
   onLeave,
   onStart,
   onAnswer,
+  onAnswerText,
+  onJudge,
+  onSetMode,
   onAgain,
   online,
 }: Props) {
@@ -404,6 +685,8 @@ export function RoomScreen({
         playerId={playerId}
         onLeave={onLeave}
         onAnswer={onAnswer}
+        onAnswerText={onAnswerText}
+        onJudge={onJudge}
         online={online}
       />
     );
@@ -416,6 +699,7 @@ export function RoomScreen({
         playerId={playerId}
         onLeave={onLeave}
         onAgain={onAgain}
+        onSetMode={onSetMode}
         online={online}
       />
     );
@@ -479,13 +763,28 @@ export function RoomScreen({
           </section>
         </div>
 
+        <section className="mode-card" aria-labelledby="mode-title">
+          <div className="mode-card__head">
+            <p className="eyebrow">nasıl oynayalım?</p>
+            <h2 id="mode-title">Modu seçin.</h2>
+            <p>
+              Test hızlı ve net; klasik daha kişisel. İkiniz de
+              değiştirebilirsiniz.
+            </p>
+          </div>
+          <ModePicker mode={state.mode} onSetMode={onSetMode} disabled={!online} />
+        </section>
+
         <section className={`game-cta ${bothHere ? "game-cta--ready" : ""}`}>
           <div className="game-cta__copy">
-            <span className="game-cta__badge">oyun 01</span>
+            <span className="game-cta__badge">
+              oyun 01 · {modeLabel(state.mode).toLowerCase()}
+            </span>
             <h2>Beni Ne Kadar Tanıyorsun?</h2>
             <p>
-              Altı soru, sırayla birbirinizi tanıma. Doğru tahmin bir puan,
-              yanlış tahmin tatlı bir kahkaha.
+              {state.mode === "test"
+                ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
+                : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
             </p>
           </div>
           <div className="game-cta__action">
@@ -496,7 +795,7 @@ export function RoomScreen({
                 onClick={onStart}
                 disabled={!online}
               >
-                Başla 💌
+                {modeLabel(state.mode)} ile başla 💌
               </button>
             ) : (
               <span className="game-cta__wait">Aşkın gelince başlayabilirsiniz</span>

@@ -76,6 +76,7 @@ describe("oyun döngüsü", () => {
     const revealed = engine.submitAnswer(a.code, b.playerId, 1);
     expect(revealed.phase).toBe("reveal");
     expect(revealed.reveal).toEqual({
+      mode: "test",
       subjectId: a.playerId,
       guesserId: b.playerId,
       subjectAnswer: 1,

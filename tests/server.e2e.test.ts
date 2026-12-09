@@ -215,6 +215,62 @@ describe("Socket.IO sunucusu", () => {
     expect(reveal.reveal?.correct).toBe(true);
   });
 
+  it("klasik modda yazılı cevapları açar, konu onaylayınca puan verir", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+
+    const modeA = waitForState(A, (s) => s.mode === "classic");
+    const modeB = waitForState(B, (s) => s.mode === "classic");
+    A.emit("room:set-mode", { mode: "classic" });
+    await Promise.all([modeA, modeB]);
+
+    const startP = waitForState(A, (s) => s.phase === "playing");
+    A.emit("game:start");
+    await startP;
+
+    const partialP = waitForState(B, (s) => s.answeredPlayerIds.length === 1);
+    A.emit("game:answer", { text: "Yaz" });
+    const partial = await partialP;
+    expect(partial.reveal).toBeNull();
+    expect(JSON.stringify(partial)).not.toContain("Yaz");
+
+    const revealP = waitForState(A, (s) => s.phase === "reveal");
+    B.emit("game:answer", { text: "  Yaz  " });
+    const reveal = await revealP;
+    expect(reveal.reveal).toMatchObject({
+      mode: "classic",
+      subjectId: a.joined.playerId,
+      guesserId: b.joined.playerId,
+      subjectAnswer: "Yaz",
+      guesserAnswer: "Yaz",
+      correct: null,
+    });
+    expect(reveal.players.every((p) => p.score === 0)).toBe(true);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(server.engine.getSnapshot(a.joined.code)!.phase).toBe("reveal");
+
+    const wrongJudge = waitForError(B);
+    B.emit("game:judge", { correct: true });
+    expect(await wrongJudge).toContain("konu");
+
+    const judgedP = waitForState(
+      A,
+      (s) => s.reveal?.mode === "classic" && s.reveal.correct === true,
+    );
+    const nextP = waitForState(A, (s) => s.phase === "playing" && s.roundIndex === 1);
+    A.emit("game:judge", { correct: true });
+    const judged = await judgedP;
+    expect(judged.players.find((p) => p.id === b.joined.playerId)!.score).toBe(1);
+    await nextP;
+  });
+
   it("canlı soket jetonla değiştirilince eski bağlantı düşer ve oyuncu kopuk kalmaz", async () => {
     await setupSockets();
     const A = await client();
