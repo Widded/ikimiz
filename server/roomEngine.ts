@@ -2,6 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { AvatarId } from "../shared/avatars";
 import { GameError } from "../shared/errors";
 import {
+  DATE_BUDGET,
+  DATE_CARD_COUNT,
+  DATE_REVEAL_MS,
   DRAW_REVEAL_MS,
   DRAW_ROUND_MS,
   DRAW_ROUNDS,
@@ -11,6 +14,10 @@ import {
   ROOM_CODE_LENGTH,
   TOTAL_ROUNDS,
   type ChatMessage,
+  type DateAuctionResult,
+  type DateCard,
+  type DateCategory,
+  type DateSnapshot,
   type DrawRoundResult,
   type FrekansRoundResult,
   type GameId,
@@ -42,6 +49,28 @@ type DrawState = {
   history: DrawRoundResult[];
 };
 
+type DateAuction = {
+  roundIndex: number;
+  card: DateCard;
+  currentBid: number;
+  highestBidderId: string | null;
+  turnPlayerId: string;
+  passedPlayerIds: string[];
+};
+
+type DateState = {
+  stage: "auction" | "rating" | "completed";
+  cards: DateCard[];
+  auction: DateAuction | null;
+  lastResult: DateAuctionResult | null;
+  budgets: Record<string, number>;
+  collections: Record<string, DateCard[]>;
+  ratings: Record<string, number>;
+  ratingsSubmitted: string[];
+  history: DateAuctionResult[];
+  winnerPlayerId: string | null;
+};
+
 type Room = {
   code: string;
   hostId: string;
@@ -59,6 +88,7 @@ type Room = {
   reveal: Reveal | null;
   frekansHistory: FrekansRoundResult[];
   draw: DrawState | null;
+  date: DateState | null;
   emptySince: number | null;
 };
 
@@ -79,6 +109,9 @@ export type RoomEngineOptions = {
   drawPrompts?: readonly string[];
   drawRoundMs?: number;
   drawRevealMs?: number;
+  dateCards?: readonly DateCard[];
+  dateBudget?: number;
+  dateRevealMs?: number;
 };
 
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
@@ -91,11 +124,14 @@ export class RoomEngine {
   private readonly frekansQuestions: readonly Question[];
   private readonly kimDahaQuestions: readonly Question[];
   private readonly drawPrompts: readonly string[];
+  private readonly dateCards: readonly DateCard[];
   private readonly now: () => number;
   private readonly revealDelayMs: number;
   private readonly frekansRoundMs: number;
   private readonly drawRoundMs: number;
   private readonly drawRevealMs: number;
+  private readonly dateBudget: number;
+  private readonly dateRevealMs: number;
   private readonly onAutoAdvance?: (code: string) => void;
 
   constructor(questions: readonly Question[], options: RoomEngineOptions = {}) {
@@ -103,11 +139,14 @@ export class RoomEngine {
     this.frekansQuestions = options.frekansQuestions ?? questions;
     this.kimDahaQuestions = options.kimDahaQuestions ?? questions;
     this.drawPrompts = options.drawPrompts ?? [];
+    this.dateCards = options.dateCards ?? [];
     this.now = options.now ?? Date.now;
     this.revealDelayMs = options.revealDelayMs ?? REVEAL_DELAY_MS;
     this.frekansRoundMs = options.frekansRoundMs ?? FREKANS_ROUND_MS;
     this.drawRoundMs = options.drawRoundMs ?? DRAW_ROUND_MS;
     this.drawRevealMs = options.drawRevealMs ?? DRAW_REVEAL_MS;
+    this.dateBudget = options.dateBudget ?? DATE_BUDGET;
+    this.dateRevealMs = options.dateRevealMs ?? DATE_REVEAL_MS;
     this.onAutoAdvance = options.onAutoAdvance;
   }
 
@@ -131,6 +170,7 @@ export class RoomEngine {
       reveal: null,
       frekansHistory: [],
       draw: null,
+      date: null,
       emptySince: null,
     };
     this.rooms.set(code, room);
@@ -338,6 +378,7 @@ export class RoomEngine {
     room.reveal = null;
     room.frekansHistory = [];
     room.draw = null;
+    room.date = null;
     for (const player of room.players) {
       player.score = 0;
     }
@@ -398,6 +439,7 @@ export class RoomEngine {
     room.messages = [];
     room.frekansHistory = [];
     room.draw = null;
+    room.date = null;
     room.questions = [];
     room.subjectId = null;
     room.answers = {};
@@ -494,6 +536,7 @@ export class RoomEngine {
                   : null,
             }
           : null,
+      date: this.getDateSnapshot(room),
     };
   }
 
@@ -523,6 +566,11 @@ export class RoomEngine {
     }
     room.emptySince = null;
 
+    if (game === "date") {
+      this.beginDateGame(room);
+      return;
+    }
+
     if (game === "draw") {
       const prompts = this.pickDrawPrompts();
       room.questions = [];
@@ -545,6 +593,7 @@ export class RoomEngine {
     }
 
     room.draw = null;
+    room.date = null;
     const pool =
       game === "frekans"
         ? this.frekansQuestions
@@ -605,6 +654,273 @@ export class RoomEngine {
       this.finalizeDrawRound(code, room);
     }
     return this.getSnapshot(code)!;
+  }
+
+  submitBid(code: string, playerId: string, amount: number): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    const date = this.requireDateAuction(room, playerId);
+    const auction = date.auction!;
+
+    if (auction.turnPlayerId !== playerId) {
+      throw new GameError("Sıra aşkında.");
+    }
+    if (!Number.isInteger(amount) || amount < 1) {
+      throw new GameError("Teklif geçersiz.");
+    }
+    if (auction.currentBid === 0) {
+      if (amount !== 1) {
+        throw new GameError("Açılış 1 TL olmalı.");
+      }
+    } else {
+      const diff = amount - auction.currentBid;
+      if (diff < 1 || diff > 3) {
+        throw new GameError("Teklif +1, +2 veya +3 olmalı.");
+      }
+    }
+    const budget = date.budgets[playerId] ?? 0;
+    if (amount > budget) {
+      throw new GameError("Bütçen yetmiyor.");
+    }
+
+    auction.currentBid = amount;
+    auction.highestBidderId = playerId;
+    const other = this.otherPlayer(room, playerId);
+    if (auction.passedPlayerIds.includes(other.id)) {
+      this.finalizeDateAuction(code, room, {
+        card: auction.card,
+        winnerPlayerId: playerId,
+        finalPrice: amount,
+      });
+    } else {
+      auction.turnPlayerId = other.id;
+    }
+    return this.getSnapshot(code)!;
+  }
+
+  passBid(code: string, playerId: string): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    const date = this.requireDateAuction(room, playerId);
+    const auction = date.auction!;
+
+    if (auction.turnPlayerId !== playerId) {
+      throw new GameError("Sıra aşkında.");
+    }
+    if (auction.currentBid > 0 && auction.highestBidderId) {
+      this.finalizeDateAuction(code, room, {
+        card: auction.card,
+        winnerPlayerId: auction.highestBidderId,
+        finalPrice: auction.currentBid,
+      });
+      return this.getSnapshot(code)!;
+    }
+
+    auction.passedPlayerIds.push(playerId);
+    const other = this.otherPlayer(room, playerId);
+    if (auction.passedPlayerIds.includes(other.id)) {
+      this.finalizeDateAuction(code, room, {
+        card: auction.card,
+        winnerPlayerId: null,
+        finalPrice: null,
+      });
+    } else {
+      auction.turnPlayerId = other.id;
+    }
+    return this.getSnapshot(code)!;
+  }
+
+  private requireDateAuction(room: Room, playerId: string): DateState {
+    if (room.selectedGame !== "date" || !room.date) {
+      throw new GameError("Bu oyunda açık artırma yok.");
+    }
+    if (
+      room.phase !== "playing" ||
+      room.date.stage !== "auction" ||
+      !room.date.auction
+    ) {
+      throw new GameError("Şu an teklif verilemez.");
+    }
+    if (room.date.auction.passedPlayerIds.includes(playerId)) {
+      throw new GameError("Bu karttan çekildin.");
+    }
+    return room.date;
+  }
+
+  private otherPlayer(room: Room, playerId: string): RoomPlayer {
+    const other = room.players.find((player) => player.id !== playerId);
+    if (!other) {
+      throw new GameError("Diğer oyuncu bulunamadı.");
+    }
+    return other;
+  }
+
+  private beginDateGame(room: Room): void {
+    const cards = this.pickDateCards();
+    const [first, second] = room.players;
+    if (!first || !second) {
+      throw new GameError("Bu oyun için iki oyuncu gerekli.");
+    }
+
+    room.questions = [];
+    room.reveal = null;
+    room.answers = {};
+    room.frekansHistory = [];
+    room.draw = null;
+    room.roundEndsAt = null;
+    room.subjectId = null;
+    room.date = {
+      stage: "auction",
+      cards,
+      auction: null,
+      lastResult: null,
+      budgets: {
+        [first.id]: this.dateBudget,
+        [second.id]: this.dateBudget,
+      },
+      collections: { [first.id]: [], [second.id]: [] },
+      ratings: {},
+      ratingsSubmitted: [],
+      history: [],
+      winnerPlayerId: null,
+    };
+    this.startDateAuction(room, 0);
+  }
+
+  private pickDateCards(): DateCard[] {
+    const categories: DateCategory[] = [
+      "mekan",
+      "aktivite",
+      "yeme-icme",
+      "romantik",
+      "final",
+    ];
+    const picked: DateCard[] = [];
+    for (const category of categories) {
+      const pool = this.dateCards.filter((card) => card.category === category);
+      if (pool.length < 2) {
+        throw new GameError("Randevu kartları hazırlanamadı.");
+      }
+      const shuffled = [...pool];
+      for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      picked.push(shuffled[0], shuffled[1]);
+    }
+    for (let i = picked.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [picked[i], picked[j]] = [picked[j], picked[i]];
+    }
+    return picked;
+  }
+
+  private startDateAuction(room: Room, roundIndex: number): void {
+    const date = room.date;
+    if (!date) return;
+    const card = date.cards[roundIndex];
+    if (!card) {
+      this.finishDateAuctions(room);
+      return;
+    }
+    const opener = room.players[roundIndex % room.players.length];
+    date.auction = {
+      roundIndex,
+      card,
+      currentBid: 0,
+      highestBidderId: null,
+      turnPlayerId: opener.id,
+      passedPlayerIds: [],
+    };
+    date.lastResult = null;
+    date.stage = "auction";
+    room.phase = "playing";
+    room.roundIndex = roundIndex;
+  }
+
+  private finalizeDateAuction(
+    code: string,
+    room: Room,
+    result: DateAuctionResult,
+  ): void {
+    const date = room.date;
+    if (!date) return;
+    this.clearTimer(code);
+    if (result.winnerPlayerId && result.finalPrice !== null) {
+      date.budgets[result.winnerPlayerId] =
+        (date.budgets[result.winnerPlayerId] ?? 0) - result.finalPrice;
+      date.collections[result.winnerPlayerId]?.push(result.card);
+    }
+    date.history.push(result);
+    date.lastResult = result;
+    date.auction = null;
+    room.phase = "reveal";
+
+    const timer = setTimeout(() => {
+      this.timers.delete(code);
+      const current = this.rooms.get(code);
+      if (
+        !current ||
+        current.phase !== "reveal" ||
+        current.selectedGame !== "date" ||
+        !current.date
+      ) {
+        return;
+      }
+      this.advanceDateAuction(current);
+      this.onAutoAdvance?.(code);
+    }, this.dateRevealMs);
+    timer.unref?.();
+    this.timers.set(code, timer);
+  }
+
+  private advanceDateAuction(room: Room): void {
+    const date = room.date;
+    if (!date) return;
+    const nextIndex = date.history.length;
+    const bothBroke = room.players.every(
+      (player) => (date.budgets[player.id] ?? 0) <= 0,
+    );
+    if (nextIndex >= date.cards.length || bothBroke) {
+      this.finishDateAuctions(room);
+      return;
+    }
+    this.startDateAuction(room, nextIndex);
+  }
+
+  private finishDateAuctions(room: Room): void {
+    if (!room.date) return;
+    room.date.stage = "rating";
+    room.date.auction = null;
+    room.date.lastResult = null;
+    room.phase = "results";
+    room.roundIndex = null;
+  }
+
+  private getDateSnapshot(room: Room): DateSnapshot | null {
+    const date = room.date;
+    if (room.selectedGame !== "date" || !date) return null;
+    const revealCard = room.phase === "reveal" ? (date.lastResult?.card ?? null) : null;
+    return {
+      stage: date.stage,
+      roundIndex:
+        date.auction?.roundIndex ?? Math.max(0, date.history.length - 1),
+      total: DATE_CARD_COUNT,
+      card: date.auction?.card ?? revealCard,
+      currentBid: date.auction?.currentBid ?? date.lastResult?.finalPrice ?? 0,
+      highestBidderId:
+        date.auction?.highestBidderId ?? date.lastResult?.winnerPlayerId ?? null,
+      turnPlayerId: date.auction?.turnPlayerId ?? null,
+      passedPlayerIds: date.auction ? [...date.auction.passedPlayerIds] : [],
+      budgets: { ...date.budgets },
+      collections: Object.fromEntries(
+        Object.entries(date.collections).map(([id, cards]) => [id, [...cards]]),
+      ),
+      lastResult: date.lastResult,
+      ratingsSubmitted: [...date.ratingsSubmitted],
+      ratings: date.stage === "completed" ? { ...date.ratings } : null,
+      winnerPlayerId: date.winnerPlayerId,
+    };
   }
 
   private scheduleDrawEnd(code: string, room: Room): void {

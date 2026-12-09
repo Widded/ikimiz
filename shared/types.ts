@@ -6,12 +6,15 @@ export const FREKANS_ROUND_MS = 15000;
 export const DRAW_ROUNDS = 3;
 export const DRAW_ROUND_MS = 60000;
 export const DRAW_REVEAL_MS = 6000;
+export const DATE_BUDGET = 20;
+export const DATE_CARD_COUNT = 10;
+export const DATE_REVEAL_MS = 3000;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
 export type GameMode = "test" | "classic";
-export type GameId = "know-me" | "frekans" | "kim-daha" | "draw";
+export type GameId = "know-me" | "frekans" | "kim-daha" | "draw" | "date";
 
 export type Question = {
   id: string;
@@ -91,6 +94,29 @@ export type DrawRoundResult = {
   drawings: Record<string, string>;
 };
 
+export type DateAuctionResult = {
+  card: DateCard;
+  winnerPlayerId: string | null;
+  finalPrice: number | null;
+};
+
+export type DateSnapshot = {
+  stage: "auction" | "rating" | "completed";
+  roundIndex: number;
+  total: number;
+  card: DateCard | null;
+  currentBid: number;
+  highestBidderId: string | null;
+  turnPlayerId: string | null;
+  passedPlayerIds: string[];
+  budgets: Record<string, number>;
+  collections: Record<string, DateCard[]>;
+  lastResult: DateAuctionResult | null;
+  ratingsSubmitted: string[];
+  ratings: Record<string, number> | null;
+  winnerPlayerId: string | null;
+};
+
 export type DrawSnapshot = {
   roundIndex: number | null;
   total: number;
@@ -123,6 +149,7 @@ export type RoomSnapshot = {
   reveal: Reveal | null;
   frekansSummary: FrekansSummary | null;
   draw: DrawSnapshot | null;
+  date: DateSnapshot | null;
 };
 
 export type AnswerPayload = { optionIndex: number } | { text: string };
@@ -140,6 +167,8 @@ export type ClientToServerEvents = {
   "game:again": () => void;
   "game:lobby": () => void;
   "draw:submit": (payload: { image: string }) => void;
+  "date:bid": (payload: { amount: number }) => void;
+  "date:pass": () => void;
   "room:leave": () => void;
 };
 
