@@ -19,6 +19,21 @@ export type Question = {
   options: readonly string[];
 };
 
+export type DateCategory =
+  | "mekan"
+  | "aktivite"
+  | "yeme-icme"
+  | "romantik"
+  | "final";
+
+export type DateCard = {
+  id: string;
+  title: string;
+  description: string;
+  category: DateCategory;
+  emoji: string;
+};
+
 export type PublicPlayer = {
   id: string;
   name: string;
