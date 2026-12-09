@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  normalizeAvatar,
+  normalizeCode,
+  normalizeName,
+  normalizeOptionIndex,
+  normalizeToken,
+} from "../server/validate";
+
+describe("normalizeName", () => {
+  it("boşlukları toparlar", () => {
+    expect(normalizeName("  Ada   Lovelace ")).toBe("Ada Lovelace");
+  });
+
+  it("kontrol karakterlerini boşluğa çevirir", () => {
+    expect(normalizeName("Ada\nLovelace")).toBe("Ada Lovelace");
+    expect(normalizeName("Ada\tLovelace")).toBe("Ada Lovelace");
+  });
+
+  it("2–16 karakter sınırını uygular", () => {
+    expect(() => normalizeName("A")).toThrow("2–16");
+    expect(() => normalizeName("x".repeat(17))).toThrow("2–16");
+    expect(normalizeName("😍😍")).toBe("😍😍");
+  });
+
+  it("boş veya metin olmayan değeri reddeder", () => {
+    expect(() => normalizeName("   ")).toThrow("2–16");
+    expect(() => normalizeName(42)).toThrow("2–16");
+  });
+});
+
+describe("normalizeCode", () => {
+  it("boşluğu temizler ve büyük harfe çevirir", () => {
+    expect(normalizeCode(" k7pqa ")).toBe("K7PQA");
+  });
+
+  it("geçersiz alfabeyi reddeder", () => {
+    expect(() => normalizeCode("K7PQ0")).toThrow("Oda kodu");
+    expect(() => normalizeCode("K7PQI")).toThrow("Oda kodu");
+    expect(() => normalizeCode("K7PQ")).toThrow("Oda kodu");
+    expect(() => normalizeCode(null)).toThrow("Oda kodu");
+  });
+});
+
+describe("normalizeAvatar", () => {
+  it("bilinen avatarı kabul eder", () => {
+    expect(normalizeAvatar("bunny")).toBe("bunny");
+  });
+
+  it("bilinmeyen avatarı reddeder", () => {
+    expect(() => normalizeAvatar("dragon")).toThrow("Avatar");
+    expect(() => normalizeAvatar("toString")).toThrow("Avatar");
+  });
+});
+
+describe("normalizeOptionIndex", () => {
+  it("0–3 aralığını kabul eder", () => {
+    expect(normalizeOptionIndex(0)).toBe(0);
+    expect(normalizeOptionIndex(3)).toBe(3);
+  });
+
+  it("aralık dışını reddeder", () => {
+    expect(() => normalizeOptionIndex(4)).toThrow("Geçersiz cevap");
+    expect(() => normalizeOptionIndex(-1)).toThrow("Geçersiz cevap");
+    expect(() => normalizeOptionIndex(1.5)).toThrow("Geçersiz cevap");
+    expect(() => normalizeOptionIndex("1")).toThrow("Geçersiz cevap");
+  });
+});
+
+describe("normalizeToken", () => {
+  it("32 haneli hex jetonu kabul eder", () => {
+    expect(normalizeToken("a".repeat(32))).toBe("a".repeat(32));
+  });
+
+  it("hatalı jetonu reddeder", () => {
+    expect(() => normalizeToken("abc")).toThrow("Oturum");
+    expect(() => normalizeToken("A".repeat(32))).toThrow("Oturum");
+    expect(() => normalizeToken(7)).toThrow("Oturum");
+  });
+});

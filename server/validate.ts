@@ -1,0 +1,48 @@
+import { AVATARS, type AvatarId } from "../shared/avatars";
+import { GameError } from "../shared/errors";
+
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
+
+export function normalizeName(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new GameError("Takma ad 2–16 karakter olmalı.");
+  }
+  const cleaned = raw.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
+  const length = Array.from(cleaned).length;
+  if (length < 2 || length > 16) {
+    throw new GameError("Takma ad 2–16 karakter olmalı.");
+  }
+  return cleaned;
+}
+
+export function normalizeAvatar(raw: unknown): AvatarId {
+  if (typeof raw !== "string" || !Object.hasOwn(AVATARS, raw)) {
+    throw new GameError("Avatar seçimi geçersiz.");
+  }
+  return raw as AvatarId;
+}
+
+export function normalizeCode(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new GameError("Oda kodu geçersiz.");
+  }
+  const code = raw.trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{5}$/.test(code)) {
+    throw new GameError("Oda kodu geçersiz.");
+  }
+  return code;
+}
+
+export function normalizeOptionIndex(raw: unknown): number {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0 || raw > 3) {
+    throw new GameError("Geçersiz cevap.");
+  }
+  return raw;
+}
+
+export function normalizeToken(raw: unknown): string {
+  if (typeof raw !== "string" || !/^[a-f0-9]{32}$/.test(raw)) {
+    throw new GameError("Oturum bilgisi geçersiz.");
+  }
+  return raw;
+}
