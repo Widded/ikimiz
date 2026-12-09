@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AvatarId } from "../shared/avatars";
 import type {
   ClientToServerEvents,
+  DateCard,
   GameId,
   RoomSnapshot,
   ServerToClientEvents,
@@ -12,6 +13,18 @@ import { createGameServer, type GameServer } from "../server/app";
 
 type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 type Joined = { code: string; playerId: string; token: string };
+
+const DATE_TEST_CARDS: DateCard[] = (
+  ["mekan", "aktivite", "yeme-icme", "romantik", "final"] as const
+).flatMap((category) =>
+  [1, 2].map((index) => ({
+    id: `${category}-${index}`,
+    title: `${category} ${index}`,
+    description: `${category} açıklama ${index}`,
+    category,
+    emoji: "💗",
+  })),
+);
 
 function connect(port: number): Promise<TestSocket> {
   return new Promise((resolve, reject) => {
@@ -102,6 +115,9 @@ describe("Socket.IO sunucusu", () => {
       frekansRoundMs: 80,
       drawRoundMs: 300,
       drawRevealMs: 30,
+      dateCards: DATE_TEST_CARDS,
+      dateBudget: 1,
+      dateRevealMs: 20,
     });
     await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
     port = (server.httpServer.address() as AddressInfo).port;
@@ -351,6 +367,101 @@ describe("Socket.IO sunucusu", () => {
       [a.joined.playerId]: imageA,
       [b.joined.playerId]: imageB,
     });
+  });
+
+  it("20 TL'ye Randevu açık artırmasını ve puanlamayı yayınlar", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+    await selectGame(A, "date");
+
+    const startedP = waitForState(
+      A,
+      (s) => s.phase === "playing" && s.date?.stage === "auction",
+    );
+    A.emit("game:start");
+    const started = await startedP;
+    expect(started.date?.budgets).toEqual({
+      [a.joined.playerId]: 1,
+      [b.joined.playerId]: 1,
+    });
+    expect(started.date?.turnPlayerId).toBe(a.joined.playerId);
+
+    const bidP = waitForState(
+      A,
+      (s) =>
+        s.date?.currentBid === 1 && s.date?.turnPlayerId === b.joined.playerId,
+    );
+    A.emit("date:bid", { amount: 1 });
+    await bidP;
+
+    const turnError = waitForError(A);
+    A.emit("date:bid", { amount: 2 });
+    expect(await turnError).toContain("Sıra");
+
+    const soldP = waitForState(
+      A,
+      (s) =>
+        s.phase === "reveal" &&
+        s.date?.lastResult?.winnerPlayerId === a.joined.playerId,
+    );
+    B.emit("date:pass");
+    const sold = await soldP;
+    expect(sold.date?.lastResult?.finalPrice).toBe(1);
+    expect(sold.date?.budgets[a.joined.playerId]).toBe(0);
+
+    const nextP = waitForState(
+      A,
+      (s) => s.phase === "playing" && s.date?.roundIndex === 1,
+    );
+    const next = await nextP;
+    expect(next.date?.turnPlayerId).toBe(b.joined.playerId);
+
+    const secondBidP = waitForState(
+      A,
+      (s) =>
+        s.date?.currentBid === 1 && s.date?.turnPlayerId === a.joined.playerId,
+    );
+    B.emit("date:bid", { amount: 1 });
+    await secondBidP;
+
+    const ratingP = waitForState(
+      A,
+      (s) => s.phase === "results" && s.date?.stage === "rating",
+    );
+    A.emit("date:pass");
+    const rating = await ratingP;
+    expect(rating.date?.collections[a.joined.playerId]).toHaveLength(1);
+    expect(rating.date?.collections[b.joined.playerId]).toHaveLength(1);
+    expect(rating.date?.budgets).toEqual({
+      [a.joined.playerId]: 0,
+      [b.joined.playerId]: 0,
+    });
+
+    const afterRatingP = waitForState(
+      A,
+      (s) => s.date?.ratingsSubmitted.includes(a.joined.playerId) ?? false,
+    );
+    A.emit("date:rate", { score: 8 });
+    const afterRating = await afterRatingP;
+    expect(afterRating.date?.ratings).toBeNull();
+
+    const completedP = waitForState(
+      A,
+      (s) => s.date?.stage === "completed",
+    );
+    B.emit("date:rate", { score: 9 });
+    const completed = await completedP;
+    expect(completed.date?.ratings).toEqual({
+      [a.joined.playerId]: 8,
+      [b.joined.playerId]: 9,
+    });
+    expect(completed.date?.winnerPlayerId).toBe(a.joined.playerId);
   });
 
   it("odaya özel sohbeti iki cihaza anlık yayınlar", async () => {

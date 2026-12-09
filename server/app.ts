@@ -3,8 +3,13 @@ import { createServer, type Server as HttpServer } from "node:http";
 import { resolve } from "node:path";
 import express, { type Express } from "express";
 import { Server, type Socket } from "socket.io";
-import type { ClientToServerEvents, ServerToClientEvents } from "../shared/types";
+import type {
+  ClientToServerEvents,
+  DateCard,
+  ServerToClientEvents,
+} from "../shared/types";
 import { GameError } from "../shared/errors";
+import { DATE_CARDS } from "./dateCards";
 import { DRAW_PROMPTS } from "./drawPrompts";
 import { FREKANS_QUESTIONS } from "./frekansQuestions";
 import { resolveClientIp } from "./ip";
@@ -15,6 +20,7 @@ import { RoomEngine } from "./roomEngine";
 import {
   normalizeAnswerText,
   normalizeAvatar,
+  normalizeBidAmount,
   normalizeChatText,
   normalizeCode,
   normalizeDrawing,
@@ -22,6 +28,7 @@ import {
   normalizeMode,
   normalizeName,
   normalizeOptionIndex,
+  normalizeScore,
   normalizeToken,
   normalizeVerdict,
 } from "./validate";
@@ -42,6 +49,9 @@ export type GameServerOptions = {
   frekansRoundMs?: number;
   drawRoundMs?: number;
   drawRevealMs?: number;
+  dateCards?: readonly DateCard[];
+  dateBudget?: number;
+  dateRevealMs?: number;
   rateLimitMax?: number;
   rateLimitMaxKeys?: number;
   trustedProxyHops?: number;
@@ -60,6 +70,9 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     drawPrompts: DRAW_PROMPTS,
     drawRoundMs: options.drawRoundMs,
     drawRevealMs: options.drawRevealMs,
+    dateCards: options.dateCards ?? DATE_CARDS,
+    dateBudget: options.dateBudget,
+    dateRevealMs: options.dateRevealMs,
     onAutoAdvance: (code) => broadcast(code),
   });
   const activeSockets = new Map<string, string>();
@@ -234,6 +247,32 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         const { code, playerId } = context(socket);
         const image = normalizeDrawing(readPayload(payload, "image"));
         engine.submitDrawing(code, playerId, image);
+        broadcast(code);
+      });
+    });
+
+    socket.on("date:bid", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const amount = normalizeBidAmount(readPayload(payload, "amount"));
+        engine.submitBid(code, playerId, amount);
+        broadcast(code);
+      });
+    });
+
+    socket.on("date:pass", () => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        engine.passBid(code, playerId);
+        broadcast(code);
+      });
+    });
+
+    socket.on("date:rate", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const score = normalizeScore(readPayload(payload, "score"));
+        engine.submitDateRating(code, playerId, score);
         broadcast(code);
       });
     });

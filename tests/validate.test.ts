@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeAnswerText,
   normalizeAvatar,
+  normalizeBidAmount,
   normalizeChatText,
   normalizeDrawing,
   normalizeCode,
@@ -9,6 +10,7 @@ import {
   normalizeMode,
   normalizeName,
   normalizeOptionIndex,
+  normalizeScore,
   normalizeToken,
   normalizeVerdict,
 } from "../server/validate";
@@ -79,6 +81,7 @@ describe("normalizeGameId", () => {
     expect(normalizeGameId("frekans")).toBe("frekans");
     expect(normalizeGameId("kim-daha")).toBe("kim-daha");
     expect(normalizeGameId("draw")).toBe("draw");
+    expect(normalizeGameId("date")).toBe("date");
   });
 
   it("henüz olmayan oyunu reddeder", () => {
@@ -130,6 +133,36 @@ describe("normalizeChatText", () => {
 
   it("metin olmayan değeri reddeder", () => {
     expect(() => normalizeChatText(5)).toThrow("1–240");
+  });
+});
+
+describe("normalizeBidAmount", () => {
+  it("1–1000 arası teklifleri kabul eder", () => {
+    expect(normalizeBidAmount(1)).toBe(1);
+    expect(normalizeBidAmount(20)).toBe(20);
+  });
+
+  it("geçersiz teklifleri reddeder", () => {
+    expect(() => normalizeBidAmount(0)).toThrow("Teklif");
+    expect(() => normalizeBidAmount(1.5)).toThrow("Teklif");
+    expect(() => normalizeBidAmount("3")).toThrow("Teklif");
+    expect(() => normalizeBidAmount(1001)).toThrow("Teklif");
+    expect(() => normalizeBidAmount(null)).toThrow("Teklif");
+  });
+});
+
+describe("normalizeScore", () => {
+  it("1–10 arası puanları kabul eder", () => {
+    expect(normalizeScore(1)).toBe(1);
+    expect(normalizeScore(10)).toBe(10);
+  });
+
+  it("aralık dışı ve ondalık puanları reddeder", () => {
+    expect(() => normalizeScore(0)).toThrow("Puan");
+    expect(() => normalizeScore(11)).toThrow("Puan");
+    expect(() => normalizeScore(5.5)).toThrow("Puan");
+    expect(() => normalizeScore("8")).toThrow("Puan");
+    expect(() => normalizeScore(null)).toThrow("Puan");
   });
 });
 

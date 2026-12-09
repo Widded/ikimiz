@@ -53,9 +53,34 @@ export function normalizeGameId(raw: unknown): GameId {
     raw !== "know-me" &&
     raw !== "frekans" &&
     raw !== "kim-daha" &&
-    raw !== "draw"
+    raw !== "draw" &&
+    raw !== "date"
   ) {
     throw new GameError("Bu oyun henüz oynanamıyor.");
+  }
+  return raw;
+}
+
+export function normalizeBidAmount(raw: unknown): number {
+  if (
+    typeof raw !== "number" ||
+    !Number.isInteger(raw) ||
+    raw < 1 ||
+    raw > 1000
+  ) {
+    throw new GameError("Teklif geçersiz.");
+  }
+  return raw;
+}
+
+export function normalizeScore(raw: unknown): number {
+  if (
+    typeof raw !== "number" ||
+    !Number.isInteger(raw) ||
+    raw < 1 ||
+    raw > 10
+  ) {
+    throw new GameError("Puan 1–10 arasında olmalı.");
   }
   return raw;
 }
