@@ -294,7 +294,7 @@ export function HomeScreen({
                 🎨
               </div>
               <h3>Aynı Anda Çiz</h3>
-              <p>Aynı kelimeyi 60 saniyede çizin; sonra çizimleri yan yana görün.</p>
+              <p>Aynı kelimeyi 60 saniyede çizin; sonra çizimleri alt alta görün.</p>
               <a className="game-card__link" href="#oyna">
                 Odayı kur →
               </a>

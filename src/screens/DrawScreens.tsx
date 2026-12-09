@@ -45,14 +45,16 @@ function DrawingPair({
   playerId,
   partnerId,
   state,
+  stacked = false,
 }: {
   entry: DrawRoundResult;
   playerId: string;
   partnerId: string | undefined;
   state: RoomSnapshot;
+  stacked?: boolean;
 }) {
   return (
-    <div className="draw-pair">
+    <div className={`draw-pair${stacked ? " draw-pair--stacked" : ""}`}>
       {[
         { id: playerId, label: "Senin çizimin" },
         { id: partnerId, label: "Aşkının çizimi" },
@@ -215,6 +217,7 @@ export function DrawGame({
               playerId={playerId}
               partnerId={partner?.id}
               state={state}
+              stacked
             />
             <p className="game-footnote">
               Sıradaki kelime geliyor…

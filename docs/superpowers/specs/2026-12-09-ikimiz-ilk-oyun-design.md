@@ -317,7 +317,7 @@ Oyun listesine dördüncü aktif oyun eklendi; “Hafıza Bahçesi” fikri elen
 
 - **Akış:** 3 tur. Her turda iki oyuncuya da aynı kelime gelir ve 60 saniye içinde
   kendi tuvallerine çizerler. İkiniz de gönderince veya süre dolunca çizimler
-  6 saniyeliğine yan yana açılır; ardından sıradaki kelimeye geçilir. Son turdan
+  6 saniyeliğine alt alta açılır; ardından sıradaki kelimeye geçilir. Son turdan
   sonra sonuç ekranında üç turun galerisi görünür. Kazanan ve puan yoktur.
 - **Tuval:** 600×400; renk, fırça boyutu, silgi ve temizle araçları vardır. Çizim
   “Çizimi gönder” ile JPEG data URL olarak yayınlanır; süre bitmeden istemci

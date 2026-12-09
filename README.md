@@ -8,7 +8,7 @@ Oyunlar:
 - **Kim Daha?** — “Kim daha güzel?”, “Kim daha tatlı?” gibi sorularda ikinizden
   birini seçersiniz; aynı kişiyi seçerseniz uyum artar.
 - **Aynı Anda Çiz** — üç kelime, her biri için 60 saniye; ikiniz de aynı kelimeyi
-  çizersiniz, sonra çizimler yan yana açılır. Kazanan yok, galeri sizin.
+  çizersiniz, sonra çizimler alt alta açılır. Kazanan yok, galeri sizin.
 
 ## Nasıl çalışır?
 
@@ -34,7 +34,7 @@ Oyunlar:
   yeniden başlatır; oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
 - **Aynı Anda Çiz** 3 tur sürer. Her turda ikinize de aynı kelime gelir ve 60 saniye
   içinde çizersiniz. İkiniz de gönderince (veya süre dolunca) çizimler altı saniyeliğine
-  yan yana açılır; ardından sıradaki kelimeye geçilir. Sonuçta üç turun galerisi görünür.
+  alt alta açılır; ardından sıradaki kelimeye geçilir. Sonuçta üç turun galerisi görünür.
   Çizimler tarayıcıda üretilen JPEG data URL'leri olarak yalnızca bellekte tutulur.
 
 ## Geliştirme

@@ -2548,6 +2548,12 @@ h3 {
   margin-top: 1rem;
 }
 
+.draw-pair--stacked {
+  grid-template-columns: 1fr;
+  width: min(100%, 440px);
+  margin-inline: auto;
+}
+
 .draw-card {
   margin: 0;
   padding: 0.65rem;

@@ -1058,7 +1058,7 @@ export function RoomScreen({
               </h2>
               <p>
                 {selectedGame === "draw"
-                  ? "Üç kelime, 60 saniye, iki çizim. Aynı kelimeyi aynı anda çizin; sonra çizimleri yan yana görün. Kazanan yok, kahkaha var."
+                  ? "Üç kelime, 60 saniye, iki çizim. Aynı kelimeyi aynı anda çizin; sonra çizimleri alt alta görün. Kazanan yok, kahkaha var."
                   : selectedGame === "kim-daha"
                     ? "İkinizden birini seçin; aynı kişiyi seçerseniz uyum artar. Sonunda hangi konularda ayrıştığınızı görün."
                     : selectedGame === "frekans"
