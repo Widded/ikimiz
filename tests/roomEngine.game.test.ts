@@ -39,8 +39,9 @@ describe("oyun döngüsü", () => {
   it("oyun seçilmeden başlatılamaz, seçilince başlar", () => {
     const fresh = new RoomEngine(QUESTIONS);
     const x = fresh.createRoom("Ada", "bunny");
-    fresh.joinRoom(x.code, "Efe", "bear");
+    const y = fresh.joinRoom(x.code, "Efe", "bear");
     expect(() => fresh.startGame(x.code, x.playerId)).toThrow("oyun seç");
+    expect(() => fresh.setGame(x.code, y.playerId, "know-me")).toThrow("oda sahibi");
     const selected = fresh.setGame(x.code, x.playerId, "know-me");
     expect(selected.selectedGame).toBe("know-me");
     expect(() => fresh.startGame(x.code, x.playerId)).not.toThrow();

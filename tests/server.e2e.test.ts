@@ -129,6 +129,9 @@ describe("Socket.IO sunucusu", () => {
     expect(await fullError).toContain("dolu");
 
     await selectGame(A);
+    const guestGameError = waitForError(B);
+    B.emit("room:set-game", { gameId: "know-me" });
+    expect(await guestGameError).toContain("oda sahibi");
     const startA = waitForState(A, (s) => s.phase === "playing");
     const startB = waitForState(B, (s) => s.phase === "playing");
     A.emit("game:start");

@@ -713,6 +713,7 @@ export function RoomScreen({
   const bothHere =
     state.players.length === 2 && state.players.every((p) => p.connected);
   const selectedGame = state.selectedGame;
+  const isHost = Boolean(you?.isHost);
 
   return (
     <div className="room-page">
@@ -772,7 +773,7 @@ export function RoomScreen({
             <div className="room-games__head">
               <p className="eyebrow">oyun listesi</p>
               <h2 id="room-games-title">Hangi oyunu oynayalım?</h2>
-              <p>Seçim, iki cihazda da anında görünür.</p>
+              <p>Oyunu oda sahibi seçer; seçim iki cihazda da anında görünür.</p>
             </div>
 
             <div className="room-games__grid">
@@ -783,9 +784,14 @@ export function RoomScreen({
                 }`}
                 aria-pressed={selectedGame === "know-me"}
                 onClick={() => onSetGame("know-me")}
+                disabled={!isHost || !online}
               >
                 <span className="room-game__tag">
-                  {selectedGame === "know-me" ? "seçildi ✓" : "oynanabilir"}
+                  {selectedGame === "know-me"
+                    ? "seçildi ✓"
+                    : isHost
+                      ? "oynanabilir"
+                      : "oda sahibi seçecek"}
                 </span>
                 <span className="room-game__emoji" aria-hidden="true">
                   💌
@@ -793,7 +799,11 @@ export function RoomScreen({
                 <strong>Beni Ne Kadar Tanıyorsun?</strong>
                 <small>Altı soru · Test veya Klasik</small>
                 <span className="room-game__cta">
-                  {selectedGame === "know-me" ? "Seçildi" : "Bu oyunu seç"}
+                  {selectedGame === "know-me"
+                    ? "Seçildi"
+                    : isHost
+                      ? "Bu oyunu seç"
+                      : "Oda sahibi seçecek"}
                 </span>
               </button>
 
@@ -818,7 +828,9 @@ export function RoomScreen({
 
             {!selectedGame && (
               <p className="room-games__hint">
-                Başlamak için yukarıdan bir oyun seçin.
+                {isHost
+                  ? "Başlamak için yukarıdan bir oyun seçin."
+                  : "Oyunu oda sahibi seçecek; seçim anında burada görünecek."}
               </p>
             )}
           </section>

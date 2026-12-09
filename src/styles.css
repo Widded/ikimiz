@@ -1945,6 +1945,10 @@ h3 {
     box-shadow 150ms ease;
 }
 
+.room-game:disabled {
+  cursor: default;
+}
+
 button.room-game:hover:not(:disabled) {
   background: var(--cream);
   border-color: var(--rose);

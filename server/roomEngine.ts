@@ -121,6 +121,9 @@ export class RoomEngine {
   setGame(code: string, playerId: string, gameId: GameId): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
+    if (room.hostId !== playerId) {
+      throw new GameError("Oyunu yalnızca oda sahibi seçebilir.");
+    }
     if (room.phase !== "lobby") {
       throw new GameError("Oyun seçimi şu an değiştirilemez.");
     }

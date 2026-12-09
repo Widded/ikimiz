@@ -256,9 +256,11 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
 
 - **Oyun listesi:** İki oyuncu bağlanınca lobide oyun listesi ilk adım olarak açılır.
   Şimdilik yalnızca “Beni Ne Kadar Tanıyorsun?” seçilebilir; Hafıza Bahçesi ve
-  Aynı Anda “yakında” olarak pasif görünür. Seçim `selectedGame` alanında tutulur
-  ve `room:set-game` ile iki cihaza anında yayınlanır. Oyun seçilmeden mod/başlat
-  bölümü görünmez ve sunucu oyunu başlatmaz. Oyuncu ayrılınca seçim sıfırlanır.
+  Aynı Anda “yakında” olarak pasif görünür. Seçimi yalnızca oda sahibi yapar;
+  diğer oyuncu seçimi görür ama değiştiremez. Seçim `selectedGame` alanında
+  tutulur ve `room:set-game` ile iki cihaza anında yayınlanır. Oyun seçilmeden
+  mod/başlat bölümü görünmez ve sunucu oyunu başlatmaz. Oyuncu ayrılınca seçim
+  sıfırlanır; host ayrılırsa kalan oyuncu yeni host olur ve seçebilir.
 - **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
 - **Klasik:** İki oyuncu da cevabı yazar. İkisi de gönderince cevaplar açılır;
   konu olan oyuncu tahmini görüp “Bildi / Bilemedi” der. “Bildi” ise tahmin eden
