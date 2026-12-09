@@ -7,6 +7,7 @@ export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
 export type GameMode = "test" | "classic";
+export type GameId = "know-me";
 
 export type Question = {
   id: string;
@@ -46,6 +47,7 @@ export type Reveal = TestReveal | ClassicReveal;
 export type RoomSnapshot = {
   code: string;
   mode: GameMode;
+  selectedGame: GameId | null;
   phase: Phase;
   players: PublicPlayer[];
   roundIndex: number | null;
@@ -61,6 +63,7 @@ export type ClientToServerEvents = {
   "room:create": (payload: { name: string; avatar: AvatarId }) => void;
   "room:join": (payload: { code: string; name: string; avatar: AvatarId }) => void;
   "room:rejoin": (payload: { code: string; token: string }) => void;
+  "room:set-game": (payload: { gameId: GameId }) => void;
   "room:set-mode": (payload: { mode: GameMode }) => void;
   "game:start": () => void;
   "game:answer": (payload: AnswerPayload) => void;

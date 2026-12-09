@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AVATARS } from "../../shared/avatars";
 import {
   TOTAL_ROUNDS,
+  type GameId,
   type GameMode,
   type RoomSnapshot,
 } from "../../shared/types";
@@ -19,6 +20,7 @@ type Props = {
   onAnswer: (optionIndex: number) => void;
   onAnswerText: (text: string) => void;
   onJudge: (correct: boolean) => void;
+  onSetGame: (gameId: GameId) => void;
   onSetMode: (mode: GameMode) => void;
   onAgain: () => void;
   online: boolean;
@@ -674,6 +676,7 @@ export function RoomScreen({
   onAnswer,
   onAnswerText,
   onJudge,
+  onSetGame,
   onSetMode,
   onAgain,
   online,
@@ -709,6 +712,7 @@ export function RoomScreen({
   const partner = state.players.find((p) => p.id !== playerId);
   const bothHere =
     state.players.length === 2 && state.players.every((p) => p.connected);
+  const selectedGame = state.selectedGame;
 
   return (
     <div className="room-page">
@@ -721,7 +725,7 @@ export function RoomScreen({
           <h1>{bothHere ? "İkiniz de buradasınız." : "Aşkın yolda…"}</h1>
           <p>
             {bothHere
-              ? "Kalpler hazır, sorular hazır. Başlamaya ne dersin?"
+              ? "Önce oyunu seçin, sonra modu. Gerisi kalplerinize kalmış."
               : "Davet linkini gönder; aşkın katılınca oyun açılacak."}
           </p>
         </div>
@@ -763,32 +767,98 @@ export function RoomScreen({
           </section>
         </div>
 
-        <section className="mode-card" aria-labelledby="mode-title">
-          <div className="mode-card__head">
-            <p className="eyebrow">nasıl oynayalım?</p>
-            <h2 id="mode-title">Modu seçin.</h2>
-            <p>
-              Test hızlı ve net; klasik daha kişisel. İkiniz de
-              değiştirebilirsiniz.
-            </p>
-          </div>
-          <ModePicker mode={state.mode} onSetMode={onSetMode} disabled={!online} />
-        </section>
+        {bothHere && (
+          <section className="room-games" aria-labelledby="room-games-title">
+            <div className="room-games__head">
+              <p className="eyebrow">oyun listesi</p>
+              <h2 id="room-games-title">Hangi oyunu oynayalım?</h2>
+              <p>Seçim, iki cihazda da anında görünür.</p>
+            </div>
 
-        <section className={`game-cta ${bothHere ? "game-cta--ready" : ""}`}>
-          <div className="game-cta__copy">
-            <span className="game-cta__badge">
-              oyun 01 · {modeLabel(state.mode).toLowerCase()}
-            </span>
-            <h2>Beni Ne Kadar Tanıyorsun?</h2>
-            <p>
-              {state.mode === "test"
-                ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
-                : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
-            </p>
-          </div>
-          <div className="game-cta__action">
-            {bothHere ? (
+            <div className="room-games__grid">
+              <button
+                type="button"
+                className={`room-game ${
+                  selectedGame === "know-me" ? "is-selected" : ""
+                }`}
+                aria-pressed={selectedGame === "know-me"}
+                onClick={() => onSetGame("know-me")}
+              >
+                <span className="room-game__tag">
+                  {selectedGame === "know-me" ? "seçildi ✓" : "oynanabilir"}
+                </span>
+                <span className="room-game__emoji" aria-hidden="true">
+                  💌
+                </span>
+                <strong>Beni Ne Kadar Tanıyorsun?</strong>
+                <small>Altı soru · Test veya Klasik</small>
+                <span className="room-game__cta">
+                  {selectedGame === "know-me" ? "Seçildi" : "Bu oyunu seç"}
+                </span>
+              </button>
+
+              <article className="room-game room-game--soon">
+                <span className="room-game__tag room-game__tag--soon">yakında</span>
+                <span className="room-game__emoji" aria-hidden="true">
+                  🌷
+                </span>
+                <strong>Hafıza Bahçesi</strong>
+                <small>Ortak bahçede kart çiftleri</small>
+              </article>
+
+              <article className="room-game room-game--soon">
+                <span className="room-game__tag room-game__tag--soon">yakında</span>
+                <span className="room-game__emoji" aria-hidden="true">
+                  🫧
+                </span>
+                <strong>Aynı Anda</strong>
+                <small>Aynı şeyi seçince uyum</small>
+              </article>
+            </div>
+
+            {!selectedGame && (
+              <p className="room-games__hint">
+                Başlamak için yukarıdan bir oyun seçin.
+              </p>
+            )}
+          </section>
+        )}
+
+        {!bothHere && (
+          <p className="lobby-next-note">
+            <span className="pulse-dot" aria-hidden="true" />
+            Aşkın bağlanınca oyun listesi burada açılacak.
+          </p>
+        )}
+
+        {bothHere && selectedGame && (
+          <section className="mode-card" aria-labelledby="mode-title">
+            <div className="mode-card__head">
+              <p className="eyebrow">nasıl oynayalım?</p>
+              <h2 id="mode-title">Modu seçin.</h2>
+              <p>
+                Test hızlı ve net; klasik daha kişisel. İkiniz de
+                değiştirebilirsiniz.
+              </p>
+            </div>
+            <ModePicker mode={state.mode} onSetMode={onSetMode} disabled={!online} />
+          </section>
+        )}
+
+        {bothHere && selectedGame && (
+          <section className="game-cta game-cta--ready">
+            <div className="game-cta__copy">
+              <span className="game-cta__badge">
+                oyun 01 · {modeLabel(state.mode).toLowerCase()}
+              </span>
+              <h2>Beni Ne Kadar Tanıyorsun?</h2>
+              <p>
+                {state.mode === "test"
+                  ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
+                  : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
+              </p>
+            </div>
+            <div className="game-cta__action">
               <button
                 type="button"
                 className="btn btn--primary"
@@ -797,11 +867,9 @@ export function RoomScreen({
               >
                 {modeLabel(state.mode)} modunda başla 💌
               </button>
-            ) : (
-              <span className="game-cta__wait">Aşkın gelince başlayabilirsiniz</span>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

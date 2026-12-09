@@ -6,6 +6,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TOTAL_ROUNDS,
+  type GameId,
   type GameMode,
   type Phase,
   type Question,
@@ -30,6 +31,7 @@ type Room = {
   code: string;
   hostId: string;
   mode: GameMode;
+  selectedGame: GameId | null;
   players: RoomPlayer[];
   phase: Phase;
   roundIndex: number | null;
@@ -79,6 +81,7 @@ export class RoomEngine {
       code,
       hostId: player.id,
       mode: "test",
+      selectedGame: null,
       players: [player],
       phase: "lobby",
       roundIndex: null,
@@ -115,6 +118,16 @@ export class RoomEngine {
     return this.session(room, player);
   }
 
+  setGame(code: string, playerId: string, gameId: GameId): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.phase !== "lobby") {
+      throw new GameError("Oyun seçimi şu an değiştirilemez.");
+    }
+    room.selectedGame = gameId;
+    return this.getSnapshot(code)!;
+  }
+
   setMode(code: string, playerId: string, mode: GameMode): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
@@ -132,6 +145,9 @@ export class RoomEngine {
       throw new GameError("Oyun şu an başlatılamaz.");
     }
     this.requireTwoConnected(room);
+    if (!room.selectedGame) {
+      throw new GameError("Başlamak için önce bir oyun seç.");
+    }
     this.clearTimer(code);
 
     room.questions = this.dealQuestions(room);
@@ -293,6 +309,7 @@ export class RoomEngine {
     room.players.splice(index, 1);
     room.phase = "lobby";
     room.roundIndex = null;
+    room.selectedGame = null;
     room.questions = [];
     room.subjectId = null;
     room.answers = {};
@@ -332,6 +349,7 @@ export class RoomEngine {
     return {
       code: room.code,
       mode: room.mode,
+      selectedGame: room.selectedGame,
       phase: room.phase,
       players: room.players.map((p) => ({
         id: p.id,

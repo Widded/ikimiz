@@ -3,6 +3,7 @@ import {
   normalizeAnswerText,
   normalizeAvatar,
   normalizeCode,
+  normalizeGameId,
   normalizeMode,
   normalizeName,
   normalizeOptionIndex,
@@ -67,6 +68,17 @@ describe("normalizeOptionIndex", () => {
     expect(() => normalizeOptionIndex(-1)).toThrow("Geçersiz cevap");
     expect(() => normalizeOptionIndex(1.5)).toThrow("Geçersiz cevap");
     expect(() => normalizeOptionIndex("1")).toThrow("Geçersiz cevap");
+  });
+});
+
+describe("normalizeGameId", () => {
+  it("oynanabilir oyunu kabul eder", () => {
+    expect(normalizeGameId("know-me")).toBe("know-me");
+  });
+
+  it("henüz olmayan oyunu reddeder", () => {
+    expect(() => normalizeGameId("memory")).toThrow("oynanamıyor");
+    expect(() => normalizeGameId(null)).toThrow("oynanamıyor");
   });
 });
 

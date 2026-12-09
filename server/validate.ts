@@ -1,6 +1,6 @@
 import { AVATARS, type AvatarId } from "../shared/avatars";
 import { GameError } from "../shared/errors";
-import type { GameMode } from "../shared/types";
+import type { GameId, GameMode } from "../shared/types";
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
@@ -44,6 +44,13 @@ export function normalizeOptionIndex(raw: unknown): number {
 export function normalizeToken(raw: unknown): string {
   if (typeof raw !== "string" || !/^[a-f0-9]{32}$/.test(raw)) {
     throw new GameError("Oturum bilgisi geçersiz.");
+  }
+  return raw;
+}
+
+export function normalizeGameId(raw: unknown): GameId {
+  if (raw !== "know-me") {
+    throw new GameError("Bu oyun henüz oynanamıyor.");
   }
   return raw;
 }

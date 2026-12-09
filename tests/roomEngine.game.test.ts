@@ -10,6 +10,7 @@ function setup(options = {}) {
   engine = new RoomEngine(QUESTIONS, options);
   a = engine.createRoom("Ada", "bunny");
   b = engine.joinRoom(a.code, "Efe", "bear");
+  engine.setGame(a.code, a.playerId, "know-me");
 }
 
 function pair() {
@@ -35,6 +36,16 @@ afterEach(() => {
 });
 
 describe("oyun döngüsü", () => {
+  it("oyun seçilmeden başlatılamaz, seçilince başlar", () => {
+    const fresh = new RoomEngine(QUESTIONS);
+    const x = fresh.createRoom("Ada", "bunny");
+    fresh.joinRoom(x.code, "Efe", "bear");
+    expect(() => fresh.startGame(x.code, x.playerId)).toThrow("oyun seç");
+    const selected = fresh.setGame(x.code, x.playerId, "know-me");
+    expect(selected.selectedGame).toBe("know-me");
+    expect(() => fresh.startGame(x.code, x.playerId)).not.toThrow();
+  });
+
   it("iki bağlı oyuncuyla başlar ve sırayla konu olur", () => {
     expect(() => engine.startGame(a.code, a.playerId)).not.toThrow();
     const s = engine.getSnapshot(a.code)!;
@@ -160,6 +171,7 @@ describe("oyun döngüsü", () => {
     engine = new RoomEngine(QUESTIONS, { onAutoAdvance: (code) => advanced.push(code) });
     a = engine.createRoom("Ada", "bunny");
     b = engine.joinRoom(a.code, "Efe", "bear");
+    engine.setGame(a.code, a.playerId, "know-me");
     engine.startGame(a.code, a.playerId);
     answerRound(a.code);
 
@@ -177,6 +189,7 @@ describe("oyun döngüsü", () => {
     engine = new RoomEngine(QUESTIONS, { onAutoAdvance: (code) => advanced.push(code) });
     a = engine.createRoom("Ada", "bunny");
     b = engine.joinRoom(a.code, "Efe", "bear");
+    engine.setGame(a.code, a.playerId, "know-me");
     engine.startGame(a.code, a.playerId);
     answerRound(a.code);
     expect(engine.getSnapshot(a.code)!.phase).toBe("reveal");

@@ -7,7 +7,8 @@ Tek oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi ta
 
 - Hesap yok. Biri oda kurar, 5 harfli kodu veya davet linkini paylaşır.
 - Diğeri linke tıklayıp aynı odaya katılır.
-- Lobide **Test** (4 seçenek) veya **Klasik** (cevabı yaz) modu seçilir.
+- İki oyuncu bağlanınca **oyun listesi** açılır; seçim iki cihazda da anında görünür.
+- Seçilen oyun için **Test** (4 seçenek) veya **Klasik** (cevabı yaz) modu seçilir.
 - İki oyuncu da aynı anda oynar; cevaplar ikisi de gönderene kadar gizli kalır.
 - Test modunda doğru tahmin otomatik puan alır. Klasik modda iki taraf da
   cevabı yazar; cevaplar açılınca konu olan kişi “Bildi / Bilemedi” diyerek

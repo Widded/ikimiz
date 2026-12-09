@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AvatarId } from "../shared/avatars";
 import type {
   ClientToServerEvents,
+  GameId,
   RoomSnapshot,
   ServerToClientEvents,
 } from "../shared/types";
@@ -89,6 +90,12 @@ describe("Socket.IO sunucusu", () => {
     return { joined: await joined, state: await state };
   }
 
+  async function selectGame(socket: TestSocket, gameId: GameId = "know-me") {
+    const state = waitForState(socket, (s) => s.selectedGame === gameId);
+    socket.emit("room:set-game", { gameId });
+    return state;
+  }
+
   async function setupSockets() {
     server = createGameServer({ revealDelayMs: 20 });
     await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
@@ -121,6 +128,7 @@ describe("Socket.IO sunucusu", () => {
     });
     expect(await fullError).toContain("dolu");
 
+    await selectGame(A);
     const startA = waitForState(A, (s) => s.phase === "playing");
     const startB = waitForState(B, (s) => s.phase === "playing");
     A.emit("game:start");
@@ -186,6 +194,7 @@ describe("Socket.IO sunucusu", () => {
     const b = await joinRoom(B, a.joined.code);
     await hostSawTwo;
 
+    await selectGame(A);
     const startP = waitForState(A, (s) => s.phase === "playing");
     A.emit("game:start");
     await startP;
@@ -229,6 +238,7 @@ describe("Socket.IO sunucusu", () => {
     const modeB = waitForState(B, (s) => s.mode === "classic");
     A.emit("room:set-mode", { mode: "classic" });
     await Promise.all([modeA, modeB]);
+    await selectGame(A);
 
     const startP = waitForState(A, (s) => s.phase === "playing");
     A.emit("game:start");
@@ -298,6 +308,7 @@ describe("Socket.IO sunucusu", () => {
     await oldDisconnected;
     expect(B.connected).toBe(false);
 
+    await selectGame(A);
     const startP = waitForState(A, (s) => s.phase === "playing");
     A.emit("game:start");
     const started = await startP;

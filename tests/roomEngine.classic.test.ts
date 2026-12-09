@@ -11,6 +11,7 @@ beforeEach(() => {
   engine = new RoomEngine(QUESTIONS);
   a = engine.createRoom("Ada", "bunny");
   b = engine.joinRoom(a.code, "Efe", "bear");
+  engine.setGame(a.code, a.playerId, "know-me");
   engine.setMode(a.code, a.playerId, "classic");
   engine.startGame(a.code, a.playerId);
 });
@@ -75,6 +76,7 @@ describe("klasik mod", () => {
 
     const c = engine.createRoom("Can", "cat");
     engine.joinRoom(c.code, "Deniz", "fox");
+    engine.setGame(c.code, c.playerId, "know-me");
     engine.setMode(c.code, c.playerId, "test");
     engine.startGame(c.code, c.playerId);
     expect(() => engine.submitTextAnswer(c.code, c.playerId, "Yaz")).toThrow("seçeneklerden");

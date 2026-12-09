@@ -13,6 +13,7 @@ import {
   normalizeAnswerText,
   normalizeAvatar,
   normalizeCode,
+  normalizeGameId,
   normalizeMode,
   normalizeName,
   normalizeOptionIndex,
@@ -206,6 +207,15 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           token: session.token,
         });
         broadcast(session.code);
+      });
+    });
+
+    socket.on("room:set-game", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const gameId = normalizeGameId(readPayload(payload, "gameId"));
+        engine.setGame(code, playerId, gameId);
+        broadcast(code);
       });
     });
 

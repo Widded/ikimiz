@@ -1897,6 +1897,143 @@ h3 {
   margin-top: 0.7rem;
 }
 
+/* ---------- Room game list ---------- */
+
+.room-games {
+  margin-top: 1.1rem;
+  padding: 1.4rem;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid var(--line);
+  border-radius: 26px;
+  box-shadow: var(--shadow-soft);
+}
+
+.room-games__head {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+}
+
+.room-games__head h2 {
+  font-size: 1.5rem;
+}
+
+.room-games__head p:not(.eyebrow) {
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.room-games__grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.room-game {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-height: 11rem;
+  padding: 1rem;
+  background: var(--white);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  text-align: left;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+button.room-game:hover:not(:disabled) {
+  background: var(--cream);
+  border-color: var(--rose);
+  transform: translateY(-2px);
+}
+
+.room-game.is-selected {
+  background: linear-gradient(150deg, var(--white), #ffeef3);
+  border-color: var(--rose-button);
+  box-shadow: 0 0 0 3px rgba(233, 101, 134, 0.12);
+}
+
+.room-game--soon {
+  background: rgba(255, 248, 243, 0.55);
+  opacity: 0.78;
+}
+
+.room-game__tag {
+  align-self: flex-start;
+  padding: 0.2rem 0.5rem;
+  background: var(--cream-deep);
+  border-radius: var(--radius-pill);
+  color: var(--ink-soft);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.room-game.is-selected .room-game__tag {
+  background: var(--rose-button);
+  color: var(--white);
+}
+
+.room-game__tag--soon {
+  background: var(--cream-deep);
+  color: var(--ink-soft);
+}
+
+.room-game__emoji {
+  margin-top: 0.2rem;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.room-game strong {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.room-game small {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.room-game__cta {
+  margin-top: auto;
+  padding-top: 0.35rem;
+  color: var(--rose-dark);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.room-game.is-selected .room-game__cta {
+  color: #226b54;
+}
+
+.room-games__hint {
+  margin-top: 0.8rem;
+  color: var(--rose-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.lobby-next-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 /* ---------- Mode / classic ---------- */
 
 .mode-picker {
@@ -2170,6 +2307,18 @@ h3 {
 }
 
 @media (max-width: 480px) {
+  .room-games {
+    padding: 1.1rem;
+  }
+
+  .room-games__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-game {
+    min-height: auto;
+  }
+
   .mode-picker {
     grid-template-columns: 1fr;
   }
@@ -2296,6 +2445,18 @@ h3 {
 
   .hero__art {
     min-height: 430px;
+  }
+
+  .room-games {
+    padding: 1.1rem;
+  }
+
+  .room-games__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-game {
+    min-height: auto;
   }
 
   .mini-phone {

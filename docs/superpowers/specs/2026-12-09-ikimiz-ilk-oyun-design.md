@@ -254,6 +254,11 @@ yanlış tahmin "Bu sefer bilemedin. Ama kalbin doğru yerde."; sonuç
 
 Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
 
+- **Oyun listesi:** İki oyuncu bağlanınca lobide oyun listesi ilk adım olarak açılır.
+  Şimdilik yalnızca “Beni Ne Kadar Tanıyorsun?” seçilebilir; Hafıza Bahçesi ve
+  Aynı Anda “yakında” olarak pasif görünür. Seçim `selectedGame` alanında tutulur
+  ve `room:set-game` ile iki cihaza anında yayınlanır. Oyun seçilmeden mod/başlat
+  bölümü görünmez ve sunucu oyunu başlatmaz. Oyuncu ayrılınca seçim sıfırlanır.
 - **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
 - **Klasik:** İki oyuncu da cevabı yazar. İkisi de gönderince cevaplar açılır;
   konu olan oyuncu tahmini görüp “Bildi / Bilemedi” der. “Bildi” ise tahmin eden
@@ -263,9 +268,9 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   Varsayılan Test. Sonuçta değiştirilen mod bir sonraki turda geçerli olur.
 - Klasik cevaplar 1–80 karakter, sunucuda normalize edilir; reveal öncesi
   istemciye gönderilmez.
-- Yeni socket olayları: `room:set-mode { mode }`, `game:answer { text }`,
-  `game:judge { correct }`. Snapshot `mode` alanı ve klasik reveal'da
-  `correct: null` (karar bekleniyor) taşır.
+- Yeni socket olayları: `room:set-game { gameId }`, `room:set-mode { mode }`,
+  `game:answer { text }`, `game:judge { correct }`. Snapshot `selectedGame`,
+  `mode` alanları ve klasik reveal'da `correct: null` (karar bekleniyor) taşır.
 - Mod oyun sırasında değiştirilemez. Klasikte konu kararı beklenirken oyuncu
   ayrılırsa oda lobiye döner; kopma durumunda jetonla dönüp karar verilebilir.
 - Testler: mod seçimi, yazılı cevap gizliliği, yalnız konunun karar vermesi,
