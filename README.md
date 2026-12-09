@@ -40,6 +40,17 @@ npm run dev
 - Sunucu: http://localhost:3001
 - Vite, `/socket.io` isteklerini sunucuya proxy'ler.
 
+## Telefondan test (aynı Wi-Fi)
+
+Vite `host: true` ile çalışır. `npm run dev` sonrası terminaldeki **Network**
+adresini kullan, örneğin `http://192.168.1.15:5173`.
+
+- Telefon ve bilgisayar aynı Wi-Fi'da olmalı.
+- Oda linki, sayfayı hangi adresten açtıysan onu kullanır. Telefonda çalışan bir
+  link kopyalayacaksan bilgisayarda da `http://<yerel-ip>:5173` adresini aç.
+- Windows güvenlik duvarı engellerse Node.js için özel ağ izni ver.
+- Farklı ağdan (mobil veri) erişmek için tünel veya gerçek deploy gerekir.
+
 ## Komutlar
 
 ```bash
