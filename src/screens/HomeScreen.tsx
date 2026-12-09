@@ -107,11 +107,10 @@ export function HomeScreen({ initialCode, busy, online, onCreate, onJoin }: Prop
               <span className="entry-card__tape" aria-hidden="true">
                 hadi başlayalım
               </span>
-              <div className="entry-tabs" role="tablist" aria-label="Oda seçenekleri">
+              <div className="entry-tabs" role="group" aria-label="Oda seçenekleri">
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={mode === "create"}
+                  aria-pressed={mode === "create"}
                   className={mode === "create" ? "is-active" : ""}
                   onClick={() => switchMode("create")}
                 >
@@ -119,8 +118,7 @@ export function HomeScreen({ initialCode, busy, online, onCreate, onJoin }: Prop
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={mode === "join"}
+                  aria-pressed={mode === "join"}
                   className={mode === "join" ? "is-active" : ""}
                   onClick={() => switchMode("join")}
                 >

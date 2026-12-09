@@ -39,6 +39,7 @@ export default function App() {
     readRoomCode(window.location.search),
   );
   const previousPlayerCount = useRef(0);
+  const rejoinPending = useRef(false);
 
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -68,12 +69,14 @@ export default function App() {
       if (!saved) return;
       const urlCode = readRoomCode(window.location.search);
       if (urlCode && urlCode !== saved.code) return;
+      rejoinPending.current = true;
       socket.emit("room:rejoin", { code: saved.code, token: saved.token });
     };
 
     const handleDisconnect = () => setStatus("offline");
 
     const handleJoined = (payload: { code: string; playerId: string; token: string }) => {
+      rejoinPending.current = false;
       persistSession({
         code: payload.code,
         playerId: payload.playerId,
@@ -100,12 +103,22 @@ export default function App() {
     const handleError = ({ message }: { message: string }) => {
       showToast(message);
       setBusy(false);
+      if (rejoinPending.current) {
+        rejoinPending.current = false;
+        persistSession(null);
+        updateRoom(null);
+        setInitialCode(null);
+        updateRoomUrl(null);
+        previousPlayerCount.current = 0;
+        return;
+      }
       if (!roomRef.current) {
         persistSession(null);
       }
     };
 
     const handleClosed = ({ reason }: { reason: string }) => {
+      rejoinPending.current = false;
       persistSession(null);
       updateRoom(null);
       setInitialCode(null);
@@ -156,9 +169,10 @@ export default function App() {
   }
 
   function leaveRoom() {
-    if (sessionRef.current) {
+    if (socket.connected && sessionRef.current) {
       socket.emit("room:leave");
     }
+    rejoinPending.current = false;
     persistSession(null);
     updateRoom(null);
     setInitialCode(null);
@@ -170,10 +184,19 @@ export default function App() {
     socket.emit("game:start");
   }
 
+  function answerQuestion(optionIndex: number) {
+    socket.emit("game:answer", { optionIndex });
+  }
+
+  function playAgain() {
+    socket.emit("game:again");
+  }
+
   function abandonResume() {
-    if (sessionRef.current) {
+    if (socket.connected && sessionRef.current) {
       socket.emit("room:leave");
     }
+    rejoinPending.current = false;
     persistSession(null);
     updateRoom(null);
     setInitialCode(null);
@@ -199,6 +222,8 @@ export default function App() {
           playerId={session.playerId}
           onLeave={leaveRoom}
           onStart={startGame}
+          onAnswer={answerQuestion}
+          onAgain={playAgain}
         />
       ) : shouldResume ? (
         <ResumeScreen onAbandon={abandonResume} />

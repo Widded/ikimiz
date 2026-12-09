@@ -2,6 +2,7 @@
   "name": "ikimiz",
   "version": "0.1.0",
   "private": true,
+  "description": "Çiftler için iki kişilik, canlı mini oyunlar.",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n sunucu,istemci -c magenta,cyan \"npm:dev:server\" \"npm:dev:client\"",
@@ -33,6 +34,9 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "ws": "8.23.1"
   },
   "engines": {
     "node": ">=20.19"
