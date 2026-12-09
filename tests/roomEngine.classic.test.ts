@@ -20,34 +20,40 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function guessAndJudge(correct = true) {
+  const state = engine.getSnapshot(a.code)!;
+  const subjectId = state.subjectId!;
+  const guesserId = state.players.find((p) => p.id !== subjectId)!.id;
+  engine.submitTextAnswer(a.code, guesserId, "tahmin");
+  return engine.judgeAnswer(a.code, subjectId, correct);
+}
+
 describe("klasik mod", () => {
-  it("yazılı cevabı ikinci cevaba kadar gizler", () => {
-    const partial = engine.submitTextAnswer(a.code, a.playerId, "Yaz");
-    expect(partial.phase).toBe("playing");
-    expect(partial.reveal).toBeNull();
-    expect(partial.answeredPlayerIds).toEqual([a.playerId]);
-    expect(JSON.stringify(partial)).not.toContain("Yaz");
+  it("konu olan kişi cevap yazamaz", () => {
+    expect(() =>
+      engine.submitTextAnswer(a.code, a.playerId, "benim cevabım"),
+    ).toThrow("Konu olan");
+    expect(engine.getSnapshot(a.code)!.phase).toBe("playing");
   });
 
-  it("iki yazılı cevabı açar ve puanı konu onaylayınca verir", () => {
-    engine.submitTextAnswer(a.code, a.playerId, "Yaz");
-    const revealed = engine.submitTextAnswer(a.code, b.playerId, "  Yaz  ");
+  it("tahmin eden yazınca tahmin hemen açılır, konu karar verir", () => {
+    const revealed = engine.submitTextAnswer(a.code, b.playerId, "  Kahve  ");
 
     expect(revealed.phase).toBe("reveal");
+    expect(revealed.answeredPlayerIds).toEqual([b.playerId]);
     expect(revealed.reveal).toMatchObject({
       mode: "classic",
       subjectId: a.playerId,
       guesserId: b.playerId,
-      subjectAnswer: "Yaz",
-      guesserAnswer: "Yaz",
+      guesserAnswer: "Kahve",
       correct: null,
     });
+    expect(revealed.reveal).not.toHaveProperty("subjectAnswer");
     expect(revealed.players.every((p) => p.score === 0)).toBe(true);
 
     vi.advanceTimersByTime(10000);
     expect(engine.getSnapshot(a.code)!.phase).toBe("reveal");
 
-    expect(() => engine.judgeAnswer(a.code, b.playerId, true)).toThrow("konu");
     const judged = engine.judgeAnswer(a.code, a.playerId, true);
     expect(judged.reveal).toMatchObject({ correct: true });
     expect(judged.players.find((p) => p.id === b.playerId)!.score).toBe(1);
@@ -58,21 +64,24 @@ describe("klasik mod", () => {
   });
 
   it("bilemedi denince puan vermez", () => {
-    engine.submitTextAnswer(a.code, a.playerId, "Kış");
-    engine.submitTextAnswer(a.code, b.playerId, "Yaz");
-    const judged = engine.judgeAnswer(a.code, a.playerId, false);
+    const judged = guessAndJudge(false);
     expect(judged.reveal).toMatchObject({ correct: false });
     expect(judged.players.every((p) => p.score === 0)).toBe(true);
   });
 
-  it("aynı cevabı iki kez ve erken değerlendirmeyi reddeder", () => {
-    engine.submitTextAnswer(a.code, a.playerId, "Yaz");
-    expect(() => engine.submitTextAnswer(a.code, a.playerId, "Kış")).toThrow("zaten");
+  it("ikinci tahmini, tahmin edenin karar vermesini ve erken kararı reddeder", () => {
     expect(() => engine.judgeAnswer(a.code, a.playerId, true)).toThrow("değerlendirilecek");
+
+    engine.submitTextAnswer(a.code, b.playerId, "Kahve");
+    expect(() => engine.submitTextAnswer(a.code, b.playerId, "Çay")).toThrow("cevap verilemez");
+    expect(() => engine.judgeAnswer(a.code, b.playerId, true)).toThrow("konu");
+
+    const judged = engine.judgeAnswer(a.code, a.playerId, true);
+    expect(judged.reveal).toMatchObject({ correct: true });
   });
 
   it("moda uygun olmayan cevap yöntemini reddeder", () => {
-    expect(() => engine.submitAnswer(a.code, a.playerId, 0)).toThrow("yazmalısın");
+    expect(() => engine.submitAnswer(a.code, b.playerId, 0)).toThrow("yazmalısın");
 
     const c = engine.createRoom("Can", "cat");
     engine.joinRoom(c.code, "Deniz", "fox");
@@ -89,18 +98,11 @@ describe("klasik mod", () => {
   });
 
   it("sonuçta mod değiştirilip yeni tur o modda başlar", () => {
-    engine.submitTextAnswer(a.code, a.playerId, "Yaz");
-    engine.submitTextAnswer(a.code, b.playerId, "Yaz");
-    engine.judgeAnswer(a.code, a.playerId, true);
+    guessAndJudge(true);
 
     for (let round = 1; round < 6; round += 1) {
       vi.advanceTimersByTime(3200);
-      const state = engine.getSnapshot(a.code)!;
-      const subjectId = state.subjectId!;
-      const guesserId = state.players.find((p) => p.id !== subjectId)!.id;
-      engine.submitTextAnswer(a.code, subjectId, "cevap");
-      engine.submitTextAnswer(a.code, guesserId, "cevap");
-      engine.judgeAnswer(a.code, subjectId, true);
+      guessAndJudge(true);
     }
     vi.advanceTimersByTime(3200);
     expect(engine.getSnapshot(a.code)!.phase).toBe("results");

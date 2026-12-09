@@ -247,6 +247,12 @@ export class RoomEngine {
     if (room.phase !== "playing") {
       throw new GameError("Şu an cevap verilemez.");
     }
+
+    const subject = room.players[room.roundIndex! % 2];
+    if (playerId === subject.id) {
+      throw new GameError("Konu olan kişi cevap yazmaz; tahmini aşkın yazar.");
+    }
+
     const clean = text.trim();
     if (Array.from(clean).length < 1 || Array.from(clean).length > 80) {
       throw new GameError("Cevap 1–80 karakter olmalı.");
@@ -256,25 +262,14 @@ export class RoomEngine {
     }
 
     room.answers[playerId] = { kind: "classic", text: clean };
-    if (Object.keys(room.answers).length < 2) {
-      return this.getSnapshot(code)!;
-    }
-
-    const subject = room.players[room.roundIndex! % 2];
     const guesser = room.players.find((p) => p.id !== subject.id)!;
-    const subjectAnswer = room.answers[subject.id];
-    const guesserAnswer = room.answers[guesser.id];
-    if (subjectAnswer.kind !== "classic" || guesserAnswer.kind !== "classic") {
-      throw new GameError("Cevaplar bu moda uygun değil.");
-    }
 
     room.phase = "reveal";
     room.reveal = {
       mode: "classic",
       subjectId: subject.id,
       guesserId: guesser.id,
-      subjectAnswer: subjectAnswer.text,
-      guesserAnswer: guesserAnswer.text,
+      guesserAnswer: clean,
       correct: null,
     };
     return this.getSnapshot(code)!;

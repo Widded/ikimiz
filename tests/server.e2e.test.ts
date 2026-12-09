@@ -258,7 +258,7 @@ describe("Socket.IO sunucusu", () => {
     expect(reply.messages[1].playerId).not.toBe(a.joined.playerId);
   });
 
-  it("klasik modda yazılı cevapları açar, konu onaylayınca puan verir", async () => {
+  it("klasik modda yalnız tahmin eden yazar, konu onaylayınca puan verir", async () => {
     await setupSockets();
     const A = await client();
     const B = await client();
@@ -278,11 +278,9 @@ describe("Socket.IO sunucusu", () => {
     A.emit("game:start");
     await startP;
 
-    const partialP = waitForState(B, (s) => s.answeredPlayerIds.length === 1);
+    const subjectError = waitForError(A);
     A.emit("game:answer", { text: "Yaz" });
-    const partial = await partialP;
-    expect(partial.reveal).toBeNull();
-    expect(JSON.stringify(partial)).not.toContain("Yaz");
+    expect(await subjectError).toContain("Konu olan");
 
     const revealP = waitForState(A, (s) => s.phase === "reveal");
     B.emit("game:answer", { text: "  Yaz  " });
@@ -291,10 +289,11 @@ describe("Socket.IO sunucusu", () => {
       mode: "classic",
       subjectId: a.joined.playerId,
       guesserId: b.joined.playerId,
-      subjectAnswer: "Yaz",
       guesserAnswer: "Yaz",
       correct: null,
     });
+    expect(reveal.reveal).not.toHaveProperty("subjectAnswer");
+    expect(reveal.answeredPlayerIds).toEqual([b.joined.playerId]);
     expect(reveal.players.every((p) => p.score === 0)).toBe(true);
 
     await new Promise((resolve) => setTimeout(resolve, 50));

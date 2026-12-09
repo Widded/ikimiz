@@ -37,7 +37,6 @@ export type ClassicReveal = {
   mode: "classic";
   subjectId: string;
   guesserId: string;
-  subjectAnswer: string;
   guesserAnswer: string;
   correct: boolean | null;
 };

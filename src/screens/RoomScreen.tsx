@@ -287,7 +287,7 @@ function ScoreCard({
         <strong>{player.name}</strong>
         <span>
           {isYou ? "sen" : "aşkın"}
-          {isSubject ? " · anlatıyor" : " · tahmin ediyor"}
+          {isSubject ? " · konu" : " · tahmin ediyor"}
         </span>
       </div>
       <span key={player.score} className="score-card__score">
@@ -419,7 +419,7 @@ function GameView({
       : resultText
     : isSubject
       ? state.mode === "classic"
-        ? "Doğru cevabını yaz; aşkın tahmin edecek."
+        ? "Aşkın tahmin ediyor; cevabın sende kalsın."
         : "Doğru cevabı seç; aşkın seni ne kadar tanıyor, görelim."
       : "Aşkının cevabını tahmin et. Kalbine güven.";
 
@@ -596,10 +596,20 @@ function GameView({
             </>
           )}
 
-          {state.mode === "classic" && !reveal && (
+          {state.mode === "classic" && !reveal && isSubject && (
+            <div className="classic-subject-wait">
+              <span className="classic-subject-wait__heart" aria-hidden="true">
+                💭
+              </span>
+              <strong>Aşkın tahmin ediyor…</strong>
+              <p>Cevabın sende kalsın; tahmin gelince sen onaylayacaksın.</p>
+            </div>
+          )}
+
+          {state.mode === "classic" && !reveal && !isSubject && (
             <form className="classic-form" onSubmit={submitText}>
               <label className="classic-form__label" htmlFor="classic-answer">
-                {isSubject ? "Senin cevabın" : "Tahminin"}
+                Tahminin
               </label>
               <div className="classic-form__row">
                 <input
@@ -608,7 +618,7 @@ function GameView({
                   value={textAnswer}
                   onChange={(event) => setTextAnswer(event.target.value)}
                   maxLength={80}
-                  placeholder={isSubject ? "Doğru cevabın…" : "Aşkının cevabı…"}
+                  placeholder="Aşkının cevabı…"
                   autoComplete="off"
                   disabled={!online || hasAnswered || textPending}
                 />
@@ -631,37 +641,14 @@ function GameView({
                 </p>
               )}
               <p className="classic-form__hint">
-                {isSubject
-                  ? "Kısa ve net yaz; aşkın tahmin edecek."
-                  : "Aklına ilk geleni yaz, gerisi kalbine kalsın."}
+                Aklına ilk geleni yaz; doğru mu, konu karar verecek.
               </p>
-              {hasAnswered && (
-                <p className="waiting-note">
-                  <span className="waiting-note__heart" aria-hidden="true">
-                    💌
-                  </span>
-                  Cevabın kaydedildi. Aşkın da yazınca açılacak
-                  <span className="waiting-dots" aria-hidden="true">
-                    <span>.</span>
-                    <span>.</span>
-                    <span>.</span>
-                  </span>
-                </p>
-              )}
             </form>
           )}
 
           {classicReveal && (
             <div className="classic-reveal">
-              <div className="answer-cards">
-                <article
-                  className={`answer-card answer-card--truth ${
-                    classicReveal.correct === true ? "is-match" : ""
-                  }`}
-                >
-                  <span>{isSubject ? "senin cevabın" : "aşkının cevabı"}</span>
-                  <p>{classicReveal.subjectAnswer}</p>
-                </article>
+              <div className="answer-cards answer-cards--single">
                 <article
                   className={`answer-card answer-card--guess ${
                     classicReveal.correct === true ? "is-match" : ""
@@ -723,7 +710,7 @@ function GameView({
               ? "Aşkın karar verince sıradaki soru gelir 💌"
               : "Sıradaki soru geliyor…"
             : state.mode === "classic"
-              ? "Yazdığın cevap, ikiniz de gönderene kadar gizli kalır 💌"
+              ? "Klasikte tahmini yalnız tahmin eden yazar; cevabı konu onaylar 💌"
               : "Cevaplar ikiniz de seçene kadar gizli kalır 💌"}
         </p>
       </main>

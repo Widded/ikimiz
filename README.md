@@ -13,9 +13,10 @@ Tek oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi ta
 - Oda içinde her ekrandan açılabilen **anlık sohbet** vardır. Mesajlar sadece
   odadaki iki kişiye görünür, bellekte tutulur ve oyuncu ayrılınca silinir.
 - İki oyuncu da aynı anda oynar; cevaplar ikisi de gönderene kadar gizli kalır.
-- Test modunda doğru tahmin otomatik puan alır. Klasik modda iki taraf da
-  cevabı yazar; cevaplar açılınca konu olan kişi “Bildi / Bilemedi” diyerek
-  puanı verir. Klasikte karar verilene kadar sıradaki soruya geçilmez.
+- Test modunda konu doğru seçeneği seçer, doğru tahmin otomatik puan alır.
+  Klasik modda yalnızca tahmin eden cevabı yazar; tahmin açılınca konu olan
+  kişi “Bildi / Bilemedi” diyerek puanı verir. Klasikte karar verilene kadar
+  sıradaki soruya geçilmez; konunun kendi cevabı kaydedilmez veya gösterilmez.
 - 6 tur sonunda skorlar ve uyum yüzdesi görünür. Sonuç ekranında mod
   değiştirilip tek tıkla yeniden oynanabilir.
 

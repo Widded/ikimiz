@@ -2438,6 +2438,38 @@ button.room-game:hover:not(:disabled) {
   margin-top: 1.2rem;
 }
 
+.classic-subject-wait {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  margin-top: 1.2rem;
+  padding: 1.2rem;
+  background: var(--cream-deep);
+  border: 1.5px dashed rgba(217, 75, 112, 0.28);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.classic-subject-wait__heart {
+  font-size: 1.8rem;
+  animation: soft-pulse 1.8s ease-in-out infinite;
+}
+
+.classic-subject-wait strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.classic-subject-wait p {
+  max-width: 28rem;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .classic-form__label {
   color: var(--ink);
   font-size: 0.78rem;
@@ -2477,6 +2509,10 @@ button.room-game:hover:not(:disabled) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
+}
+
+.answer-cards--single {
+  grid-template-columns: 1fr;
 }
 
 .answer-card {

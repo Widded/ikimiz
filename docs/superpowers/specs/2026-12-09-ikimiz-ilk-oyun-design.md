@@ -265,14 +265,16 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   Diğer oyuncu seçimleri görür; sunucu da bu yetkiyi zorunlu tutar. Host ayrılırsa
   kalan oyuncu host olur.
 - **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
-- **Klasik:** İki oyuncu da cevabı yazar. İkisi de gönderince cevaplar açılır;
-  konu olan oyuncu tahmini görüp “Bildi / Bilemedi” der. “Bildi” ise tahmin eden
-  +1 alır. Karar verilene kadar sonraki tura geçilmez; karar sonrası 3,2 sn
-  reveal ve otomatik geçiş.
+- **Klasik:** Yalnızca tahmin eden cevabı yazar; konu olan oyuncu cevap yazmaz.
+  Tahmin gönderilince hemen açılır; konu tahmini görüp “Bildi / Bilemedi” der.
+  “Bildi” ise tahmin eden +1 alır. Karar verilene kadar sonraki tura geçilmez;
+  karar sonrası 3,2 sn reveal ve otomatik geçiş. Konunun doğru cevabı
+  kaydedilmez ve gösterilmez; değerlendirme onun bilgisine dayanır.
 - Mod, lobide ve sonuç ekranında seçilebilir; iki oyuncu da değiştirebilir.
   Varsayılan Test. Sonuçta değiştirilen mod bir sonraki turda geçerli olur.
-- Klasik cevaplar 1–80 karakter, sunucuda normalize edilir; reveal öncesi
-  istemciye gönderilmez.
+- Klasik tahminler 1–80 karakter, sunucuda normalize edilir; tahmin gönderilene
+  kadar istemciye açılmaz. Konu olan oyuncunun tahmin göndermesi sunucuda
+  reddedilir.
 - Yeni socket olayları: `room:set-game { gameId }`, `room:set-mode { mode }`,
   `game:answer { text }`, `game:judge { correct }`. Snapshot `selectedGame`,
   `mode` alanları ve klasik reveal'da `correct: null` (karar bekleniyor) taşır.
