@@ -22,8 +22,10 @@ Oyunlar:
   kişi “Bildi / Bilemedi” diyerek puanı verir. Klasikte karar verilene kadar
   sıradaki soruya geçilmez; konunun kendi cevabı kaydedilmez veya gösterilmez.
 - **Frekans** 6 tur sürer. Her turda ikiniz de aynı soruya gizli cevap verirsiniz;
-  ikiniz de seçince cevaplar açılır. Aynı cevap uyumu +1 artırır. Sonuçta uyum
-  yüzdesi ve ayrıştığınız sorular listelenir.
+  soru başına **15 saniye** vardır ve süre bitene kadar cevabınızı değiştirebilirsiniz.
+  Süre dolunca cevaplar aynı anda açılır; aynı cevap uyumu +1 artırır. Cevap
+  vermeyen oyuncu o turda eşleşmemiş sayılır. Sonuçta uyum yüzdesi ve ayrıştığınız
+  sorular listelenir.
 - 6 tur sonunda skorlar/uyum görünür. Sonuç ekranında “Bir tur daha” aynı oyunu
   yeniden başlatır; oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
 

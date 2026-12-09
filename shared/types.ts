@@ -2,6 +2,7 @@ import type { AvatarId } from "./avatars";
 
 export const TOTAL_ROUNDS = 6;
 export const REVEAL_DELAY_MS = 3200;
+export const FREKANS_ROUND_MS = 15000;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 5;
 
@@ -76,6 +77,7 @@ export type RoomSnapshot = {
   messages: ChatMessage[];
   players: PublicPlayer[];
   roundIndex: number | null;
+  roundEndsAt: number | null;
   subjectId: string | null;
   question: Question | null;
   answeredPlayerIds: string[];

@@ -97,7 +97,7 @@ describe("Socket.IO sunucusu", () => {
   }
 
   async function setupSockets() {
-    server = createGameServer({ revealDelayMs: 20 });
+    server = createGameServer({ revealDelayMs: 20, frekansRoundMs: 80 });
     await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
     port = (server.httpServer.address() as AddressInfo).port;
   }

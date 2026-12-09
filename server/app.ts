@@ -36,6 +36,7 @@ export type GameServer = {
 
 export type GameServerOptions = {
   revealDelayMs?: number;
+  frekansRoundMs?: number;
   rateLimitMax?: number;
   rateLimitMaxKeys?: number;
   trustedProxyHops?: number;
@@ -49,6 +50,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   const engine = new RoomEngine(QUESTIONS, {
     revealDelayMs: options.revealDelayMs,
     frekansQuestions: FREKANS_QUESTIONS,
+    frekansRoundMs: options.frekansRoundMs,
     onAutoAdvance: (code) => broadcast(code),
   });
   const activeSockets = new Map<string, string>();

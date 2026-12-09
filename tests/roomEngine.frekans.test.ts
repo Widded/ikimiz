@@ -8,7 +8,10 @@ let a: SessionInfo;
 let b: SessionInfo;
 
 function setup() {
-  engine = new RoomEngine(QUESTIONS, { frekansQuestions: FREKANS_QUESTIONS });
+  engine = new RoomEngine(QUESTIONS, {
+    frekansQuestions: FREKANS_QUESTIONS,
+    frekansRoundMs: 1000,
+  });
   a = engine.createRoom("Ada", "bunny");
   b = engine.joinRoom(a.code, "Efe", "bear");
   engine.setGame(a.code, a.playerId, "frekans");
@@ -26,14 +29,17 @@ afterEach(() => {
 
 function answerBoth(first: number, second: number) {
   engine.submitAnswer(a.code, a.playerId, first);
-  return engine.submitAnswer(a.code, b.playerId, second);
+  engine.submitAnswer(a.code, b.playerId, second);
+  vi.advanceTimersByTime(1000);
+  return engine.getSnapshot(a.code)!;
 }
 
 describe("frekans oyunu", () => {
-  it("aynı soruya iki cevabı gizler, eşleşince uyum verir", () => {
+  it("iki cevabı süre dolana kadar gizler, sonra eşleşmeyi verir", () => {
     const start = engine.getSnapshot(a.code)!;
     expect(start.selectedGame).toBe("frekans");
     expect(start.subjectId).toBeNull();
+    expect(start.roundEndsAt).not.toBeNull();
     expect(start.frekansSummary).toEqual({ matched: 0, total: 6, history: [] });
 
     const partial = engine.submitAnswer(a.code, a.playerId, 0);
@@ -41,7 +47,15 @@ describe("frekans oyunu", () => {
     expect(partial.reveal).toBeNull();
     expect(partial.answeredPlayerIds).toEqual([a.playerId]);
 
-    const revealed = engine.submitAnswer(a.code, b.playerId, 0);
+    const both = engine.submitAnswer(a.code, b.playerId, 0);
+    expect(both.phase).toBe("playing");
+    expect(both.reveal).toBeNull();
+
+    vi.advanceTimersByTime(999);
+    expect(engine.getSnapshot(a.code)!.phase).toBe("playing");
+    vi.advanceTimersByTime(1);
+
+    const revealed = engine.getSnapshot(a.code)!;
     expect(revealed.phase).toBe("reveal");
     expect(revealed.reveal).toEqual({
       mode: "frekans",
@@ -51,6 +65,34 @@ describe("frekans oyunu", () => {
     expect(revealed.frekansSummary?.matched).toBe(1);
     expect(revealed.frekansSummary?.history).toHaveLength(1);
     expect(revealed.players.every((player) => player.score === 0)).toBe(true);
+  });
+
+  it("süre dolana kadar cevabı değiştirir", () => {
+    engine.submitAnswer(a.code, a.playerId, 0);
+    engine.submitAnswer(a.code, b.playerId, 0);
+    const changed = engine.submitAnswer(a.code, a.playerId, 1);
+    expect(changed.phase).toBe("playing");
+    expect(changed.answeredPlayerIds).toEqual([a.playerId, b.playerId]);
+
+    vi.advanceTimersByTime(1000);
+    const revealed = engine.getSnapshot(a.code)!;
+    expect(revealed.reveal).toEqual({
+      mode: "frekans",
+      answers: { [a.playerId]: 1, [b.playerId]: 0 },
+      matched: false,
+    });
+  });
+
+  it("süre dolunca cevap vermeyen oyuncuyu eşleşmemiş sayar", () => {
+    engine.submitAnswer(a.code, a.playerId, 2);
+    vi.advanceTimersByTime(1000);
+    const revealed = engine.getSnapshot(a.code)!;
+    expect(revealed.reveal).toEqual({
+      mode: "frekans",
+      answers: { [a.playerId]: 2 },
+      matched: false,
+    });
+    expect(revealed.frekansSummary?.matched).toBe(0);
   });
 
   it("farklı cevapları eşleşmemiş olarak kaydeder", () => {

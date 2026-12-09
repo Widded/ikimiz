@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { AvatarId } from "../shared/avatars";
 import { GameError } from "../shared/errors";
 import {
+  FREKANS_ROUND_MS,
   REVEAL_DELAY_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -38,6 +39,7 @@ type Room = {
   messages: ChatMessage[];
   phase: Phase;
   roundIndex: number | null;
+  roundEndsAt: number | null;
   questions: readonly Question[];
   usedQuestionIds: string[];
   subjectId: string | null;
@@ -59,6 +61,7 @@ export type RoomEngineOptions = {
   revealDelayMs?: number;
   onAutoAdvance?: (code: string) => void;
   frekansQuestions?: readonly Question[];
+  frekansRoundMs?: number;
 };
 
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
@@ -71,6 +74,7 @@ export class RoomEngine {
   private readonly frekansQuestions: readonly Question[];
   private readonly now: () => number;
   private readonly revealDelayMs: number;
+  private readonly frekansRoundMs: number;
   private readonly onAutoAdvance?: (code: string) => void;
 
   constructor(questions: readonly Question[], options: RoomEngineOptions = {}) {
@@ -78,6 +82,7 @@ export class RoomEngine {
     this.frekansQuestions = options.frekansQuestions ?? questions;
     this.now = options.now ?? Date.now;
     this.revealDelayMs = options.revealDelayMs ?? REVEAL_DELAY_MS;
+    this.frekansRoundMs = options.frekansRoundMs ?? FREKANS_ROUND_MS;
     this.onAutoAdvance = options.onAutoAdvance;
   }
 
@@ -93,6 +98,7 @@ export class RoomEngine {
       messages: [],
       phase: "lobby",
       roundIndex: null,
+      roundEndsAt: null,
       questions: [],
       usedQuestionIds: [],
       subjectId: null,
@@ -295,6 +301,7 @@ export class RoomEngine {
     this.clearTimer(code);
     room.phase = "lobby";
     room.roundIndex = null;
+    room.roundEndsAt = null;
     room.selectedGame = null;
     room.questions = [];
     room.subjectId = null;
@@ -356,6 +363,7 @@ export class RoomEngine {
     room.players.splice(index, 1);
     room.phase = "lobby";
     room.roundIndex = null;
+    room.roundEndsAt = null;
     room.selectedGame = null;
     room.messages = [];
     room.frekansHistory = [];
@@ -401,6 +409,7 @@ export class RoomEngine {
       selectedGame: room.selectedGame,
       phase: room.phase,
       messages: room.messages.map((message) => ({ ...message })),
+      roundEndsAt: room.roundEndsAt,
       players: room.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -459,10 +468,15 @@ export class RoomEngine {
     room.answers = {};
     room.reveal = null;
     room.frekansHistory = [];
+    room.roundEndsAt = game === "frekans" ? this.now() + this.frekansRoundMs : null;
     for (const player of room.players) {
       player.score = 0;
     }
     room.emptySince = null;
+
+    if (game === "frekans") {
+      this.scheduleFrekansEnd(room.code, room);
+    }
   }
 
   private submitFrekansAnswer(
@@ -474,36 +488,59 @@ export class RoomEngine {
     if (room.phase !== "playing") {
       throw new GameError("Şu an cevap verilemez.");
     }
+    if (room.roundEndsAt !== null && this.now() >= room.roundEndsAt) {
+      throw new GameError("Süre doldu.");
+    }
     if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) {
       throw new GameError("Geçersiz cevap.");
     }
-    if (room.answers[playerId] !== undefined) {
-      throw new GameError("Cevabını zaten verdin 💌");
-    }
 
     room.answers[playerId] = { kind: "test", optionIndex };
-    if (Object.keys(room.answers).length < 2) {
-      return this.getSnapshot(code)!;
-    }
+    return this.getSnapshot(code)!;
+  }
 
+  private scheduleFrekansEnd(code: string, room: Room): void {
+    this.clearTimer(code);
+    if (room.roundEndsAt === null) return;
+    const delay = Math.max(0, room.roundEndsAt - this.now());
+    const timer = setTimeout(() => {
+      this.timers.delete(code);
+      const current = this.rooms.get(code);
+      if (
+        !current ||
+        current.phase !== "playing" ||
+        current.selectedGame !== "frekans"
+      ) {
+        return;
+      }
+      this.finalizeFrekansRound(code, current);
+      this.onAutoAdvance?.(code);
+    }, delay);
+    timer.unref?.();
+    this.timers.set(code, timer);
+  }
+
+  private finalizeFrekansRound(code: string, room: Room): void {
     const question = room.questions[room.roundIndex!];
+    if (!question) return;
+
     const [first, second] = room.players;
     const firstAnswer = room.answers[first.id];
     const secondAnswer = room.answers[second.id];
-    if (firstAnswer.kind !== "test" || secondAnswer.kind !== "test") {
-      throw new GameError("Cevaplar bu oyuna uygun değil.");
-    }
+    const answers: Record<string, number> = {};
+    if (firstAnswer?.kind === "test") answers[first.id] = firstAnswer.optionIndex;
+    if (secondAnswer?.kind === "test") answers[second.id] = secondAnswer.optionIndex;
 
-    const answers = {
-      [first.id]: firstAnswer.optionIndex,
-      [second.id]: secondAnswer.optionIndex,
-    };
-    const matched = firstAnswer.optionIndex === secondAnswer.optionIndex;
+    const matched =
+      firstAnswer?.kind === "test" &&
+      secondAnswer?.kind === "test" &&
+      firstAnswer.optionIndex === secondAnswer.optionIndex;
+
     room.frekansHistory.push({ question, answers, matched });
     room.phase = "reveal";
+    room.roundEndsAt = null;
     room.reveal = { mode: "frekans", answers, matched };
     this.scheduleAdvance(code);
-    return this.getSnapshot(code)!;
   }
 
   private requirePlayer(room: Room, playerId: string): RoomPlayer {
@@ -562,6 +599,7 @@ export class RoomEngine {
     if (room.roundIndex + 1 >= TOTAL_ROUNDS) {
       room.phase = "results";
       room.roundIndex = null;
+      room.roundEndsAt = null;
       room.subjectId = null;
       room.questions = [];
       room.answers = {};
@@ -570,10 +608,20 @@ export class RoomEngine {
     }
 
     room.roundIndex += 1;
-    room.subjectId = room.players[room.roundIndex % 2].id;
+    room.subjectId =
+      room.selectedGame === "frekans"
+        ? null
+        : room.players[room.roundIndex % 2].id;
     room.answers = {};
     room.reveal = null;
     room.phase = "playing";
+    room.roundEndsAt =
+      room.selectedGame === "frekans"
+        ? this.now() + this.frekansRoundMs
+        : null;
+    if (room.selectedGame === "frekans") {
+      this.scheduleFrekansEnd(room.code, room);
+    }
   }
 
   private session(room: Room, player: RoomPlayer): SessionInfo {

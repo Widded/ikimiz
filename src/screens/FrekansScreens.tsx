@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { AVATARS } from "../../shared/avatars";
-import { TOTAL_ROUNDS, type FrekansSummary, type RoomSnapshot } from "../../shared/types";
+import {
+  FREKANS_ROUND_MS,
+  TOTAL_ROUNDS,
+  type FrekansSummary,
+  type RoomSnapshot,
+} from "../../shared/types";
 import { RoomTop } from "../components/RoomTop";
-import { ANSWER_PENDING_TIMEOUT_MS, canPickAnswer } from "../lib/answerLock";
 
 type GameProps = {
   state: RoomSnapshot;
@@ -48,6 +52,7 @@ export function FrekansGame({
   unreadChat,
 }: GameProps) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const question = state.question;
   const reveal = state.reveal?.mode === "frekans" ? state.reveal : null;
   const summary = state.frekansSummary;
@@ -56,12 +61,18 @@ export function FrekansGame({
   const partner = state.players.find((player) => player.id !== playerId);
   const round = (state.roundIndex ?? 0) + 1;
   const partnerOffline = partner?.connected === false;
-  const pickable = canPickAnswer({
-    online,
-    hasAnswered,
-    reveal: Boolean(reveal),
-    selected,
-  });
+  const partnerAnswered = partner
+    ? state.answeredPlayerIds.includes(partner.id)
+    : false;
+  const remainingMs = state.roundEndsAt
+    ? Math.max(0, state.roundEndsAt - now)
+    : 0;
+  const expired = state.roundEndsAt !== null && remainingMs <= 0;
+  const secondsLeft = Math.ceil(remainingMs / 1000);
+  const timerPercent = state.roundEndsAt
+    ? Math.max(0, Math.min(100, (remainingMs / FREKANS_ROUND_MS) * 100))
+    : 0;
+  const pickable = online && !reveal && !expired;
 
   useEffect(() => {
     setSelected(null);
@@ -72,10 +83,9 @@ export function FrekansGame({
   }, [online]);
 
   useEffect(() => {
-    if (selected === null || hasAnswered || reveal || !online) return;
-    const timer = setTimeout(() => setSelected(null), ANSWER_PENDING_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [selected, hasAnswered, reveal, online]);
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
 
   if (!question) {
     return (
@@ -164,8 +174,21 @@ export function FrekansGame({
               ? reveal.matched
                 ? "Aynı frekanstasınız! İkiniz de aynı cevabı seçtiniz. 💞"
                 : "Bu soruda ayrıştınız. Farklı cevaplar da frekansın bir parçası. 💔"
-              : "Kendi cevabınızı seçin. Aynı cevabı seçerseniz uyum +1."}
+              : "Süre bitene kadar cevabını değiştirebilirsin. Aynı cevap uyum +1."}
           </p>
+
+          {!reveal && state.roundEndsAt !== null && (
+            <div
+              className={`frekans-timer ${secondsLeft <= 5 ? "is-urgent" : ""}`}
+              role="timer"
+              aria-label={`${secondsLeft} saniye kaldı`}
+            >
+              <div className="frekans-timer__bar" aria-hidden="true">
+                <span style={{ width: `${timerPercent}%` }} />
+              </div>
+              <span className="frekans-timer__label">{secondsLeft} sn</span>
+            </div>
+          )}
 
           <div className="option-grid">
             {question.options.map((option, index) => {
@@ -215,17 +238,23 @@ export function FrekansGame({
             })}
           </div>
 
-          {!reveal && hasAnswered && (
+          {!reveal && (hasAnswered || expired) && (
             <p className="waiting-note">
               <span className="waiting-note__heart" aria-hidden="true">
                 📻
               </span>
-              Cevabın kaydedildi. Aşkının cevabı bekleniyor
-              <span className="waiting-dots" aria-hidden="true">
-                <span>.</span>
-                <span>.</span>
-                <span>.</span>
-              </span>
+              {expired
+                ? "Süre doldu, cevaplar açılıyor…"
+                : partnerAnswered
+                  ? "İkiniz de cevapladınız. Süre bitince açılacak."
+                  : "Cevabın kaydedildi. İstersen değiştir; aşkının cevabı bekleniyor"}
+              {!expired && !partnerAnswered && (
+                <span className="waiting-dots" aria-hidden="true">
+                  <span>.</span>
+                  <span>.</span>
+                  <span>.</span>
+                </span>
+              )}
             </p>
           )}
 

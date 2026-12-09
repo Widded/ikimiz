@@ -265,8 +265,10 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   Diğer oyuncu seçimleri görür; sunucu da bu yetkiyi zorunlu tutar. Host ayrılırsa
   kalan oyuncu host olur.
 - **İkinci oyun — Frekans:** Oda listesinde ikinci aktif oyun. 6 tur; her turda
-  ikinize de aynı soru ve 4 seçenek gelir. İki oyuncu da gizli seçim yapar;
-  ikisi de seçince cevaplar aynı anda açılır. Aynı seçim uyumu +1 artırır.
+  ikinize de aynı soru ve 4 seçenek gelir. Soru başına 15 saniyelik sunucu
+  zamanlayıcısı vardır; cevaplar süre boyunca değiştirilebilir. Süre dolunca
+  cevaplar aynı anda açılır; iki taraf da cevaplamış ve aynı seçmişse uyum +1
+  artar. Cevap vermeyen oyuncu o turda eşleşmemiş sayılır.
   Sonuçta uyum yüzdesi ve eşleşmeyen soruların listesi (iki tarafın cevaplarıyla)
   gösterilir. Frekans'ta konu/tahmin eden rolü ve Test/Klasik modu yoktur.
   Sonuçta oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
@@ -289,8 +291,9 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   ayrılırsa oda lobiye döner; kopma durumunda jetonla dönüp karar verilebilir.
 - Testler: mod seçimi, yazılı cevap gizliliği, yalnız konunun karar vermesi,
   karar öncesi otomatik ilerlememe, puanlama, sonuçta mod değiştirme. Frekans
-  için gizli çift cevap, eşleşme, 6 tur özeti, ayrışma listesi, tekrar oyun ve
-  host'un lobiye dönüşü test edilir.
+  için gizli çift cevap, süre içinde cevap değiştirme, süre dolunca reveal,
+  cevapsız tur, eşleşme, 6 tur özeti, ayrışma listesi, tekrar oyun ve host'un
+  lobiye dönüşü test edilir.
 - **Oda sohbeti:** Her oyuncu, lobi/oyun/sonuç ekranlarından açılan bir sohbet
   paneliyle anlık mesajlaşır. Metin 1–240 karakter; sunucuda normalize edilir ve
   React tarafından kaçışlanır. Son 50 mesaj bellekte tutulur, oyuncu ayrılınca
