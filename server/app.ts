@@ -5,6 +5,7 @@ import express, { type Express } from "express";
 import { Server, type Socket } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "../shared/types";
 import { GameError } from "../shared/errors";
+import { FREKANS_QUESTIONS } from "./frekansQuestions";
 import { resolveClientIp } from "./ip";
 import { QUESTIONS } from "./questions";
 import { createRateLimiter } from "./rateLimit";
@@ -47,6 +48,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer);
   const engine = new RoomEngine(QUESTIONS, {
     revealDelayMs: options.revealDelayMs,
+    frekansQuestions: FREKANS_QUESTIONS,
     onAutoAdvance: (code) => broadcast(code),
   });
   const activeSockets = new Map<string, string>();
@@ -283,6 +285,14 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
       respond(socket, () => {
         const { code, playerId } = context(socket);
         engine.playAgain(code, playerId);
+        broadcast(code);
+      });
+    });
+
+    socket.on("game:lobby", () => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        engine.returnToLobby(code, playerId);
         broadcast(code);
       });
     });

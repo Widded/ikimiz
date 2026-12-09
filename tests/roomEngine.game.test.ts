@@ -254,6 +254,6 @@ describe("oyun döngüsü", () => {
     engine.rejoinRoom(a.code, b.token);
     s = engine.submitAnswer(a.code, b.playerId, 2);
     expect(s.phase).toBe("reveal");
-    expect(s.reveal?.correct).toBe(true);
+    expect(s.reveal).toMatchObject({ correct: true });
   });
 });

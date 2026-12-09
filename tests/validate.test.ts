@@ -73,8 +73,9 @@ describe("normalizeOptionIndex", () => {
 });
 
 describe("normalizeGameId", () => {
-  it("oynanabilir oyunu kabul eder", () => {
+  it("oynanabilir oyunları kabul eder", () => {
     expect(normalizeGameId("know-me")).toBe("know-me");
+    expect(normalizeGameId("frekans")).toBe("frekans");
   });
 
   it("henüz olmayan oyunu reddeder", () => {

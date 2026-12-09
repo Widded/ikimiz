@@ -264,6 +264,12 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
 - **Host kontrolü:** Oyun seçimini ve mod seçimini yalnızca oda sahibi yapar.
   Diğer oyuncu seçimleri görür; sunucu da bu yetkiyi zorunlu tutar. Host ayrılırsa
   kalan oyuncu host olur.
+- **İkinci oyun — Frekans:** Oda listesinde ikinci aktif oyun. 6 tur; her turda
+  ikinize de aynı soru ve 4 seçenek gelir. İki oyuncu da gizli seçim yapar;
+  ikisi de seçince cevaplar aynı anda açılır. Aynı seçim uyumu +1 artırır.
+  Sonuçta uyum yüzdesi ve eşleşmeyen soruların listesi (iki tarafın cevaplarıyla)
+  gösterilir. Frekans'ta konu/tahmin eden rolü ve Test/Klasik modu yoktur.
+  Sonuçta oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
 - **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
 - **Klasik:** Yalnızca tahmin eden cevabı yazar; konu olan oyuncu cevap yazmaz.
   Tahmin gönderilince hemen açılır; konu tahmini görüp “Bildi / Bilemedi” der.
@@ -276,12 +282,15 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   kadar istemciye açılmaz. Konu olan oyuncunun tahmin göndermesi sunucuda
   reddedilir.
 - Yeni socket olayları: `room:set-game { gameId }`, `room:set-mode { mode }`,
-  `game:answer { text }`, `game:judge { correct }`. Snapshot `selectedGame`,
-  `mode` alanları ve klasik reveal'da `correct: null` (karar bekleniyor) taşır.
+  `game:answer { text }`, `game:judge { correct }`, `game:lobby`. Snapshot
+  `selectedGame`, `mode`, `frekansSummary` alanları ve klasik reveal'da
+  `correct: null` (karar bekleniyor) taşır.
 - Mod oyun sırasında değiştirilemez. Klasikte konu kararı beklenirken oyuncu
   ayrılırsa oda lobiye döner; kopma durumunda jetonla dönüp karar verilebilir.
 - Testler: mod seçimi, yazılı cevap gizliliği, yalnız konunun karar vermesi,
-  karar öncesi otomatik ilerlememe, puanlama, sonuçta mod değiştirme.
+  karar öncesi otomatik ilerlememe, puanlama, sonuçta mod değiştirme. Frekans
+  için gizli çift cevap, eşleşme, 6 tur özeti, ayrışma listesi, tekrar oyun ve
+  host'un lobiye dönüşü test edilir.
 - **Oda sohbeti:** Her oyuncu, lobi/oyun/sonuç ekranlarından açılan bir sohbet
   paneliyle anlık mesajlaşır. Metin 1–240 karakter; sunucuda normalize edilir ve
   React tarafından kaçışlanır. Son 50 mesaj bellekte tutulur, oyuncu ayrılınca

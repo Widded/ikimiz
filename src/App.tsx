@@ -250,6 +250,10 @@ export default function App() {
     socket.emit("game:again");
   }
 
+  function backToLobby() {
+    socket.emit("game:lobby");
+  }
+
   function abandonResume() {
     if (socket.connected && sessionRef.current) {
       socket.emit("room:leave");
@@ -291,6 +295,7 @@ export default function App() {
             onSetGame={setGame}
             onSetMode={setGameMode}
             onAgain={playAgain}
+            onLobby={backToLobby}
             online={status === "online"}
             onOpenChat={() => setChatOpen(true)}
             unreadChat={unreadChat}

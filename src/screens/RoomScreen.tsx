@@ -7,10 +7,11 @@ import {
   type RoomSnapshot,
 } from "../../shared/types";
 import { CopyButton } from "../components/CopyButton";
-import { Logo } from "../components/Logo";
 import { PlayerSeat } from "../components/PlayerSeat";
+import { RoomTop } from "../components/RoomTop";
 import { ANSWER_PENDING_TIMEOUT_MS, canPickAnswer } from "../lib/answerLock";
 import { buildInviteLink } from "../lib/invite";
+import { FrekansGame, FrekansResults } from "./FrekansScreens";
 
 type Props = {
   state: RoomSnapshot;
@@ -23,6 +24,7 @@ type Props = {
   onSetGame: (gameId: GameId) => void;
   onSetMode: (mode: GameMode) => void;
   onAgain: () => void;
+  onLobby: () => void;
   online: boolean;
   onOpenChat: () => void;
   unreadChat: number;
@@ -107,6 +109,7 @@ function ResultsView({
   playerId,
   onLeave,
   onAgain,
+  onLobby,
   onSetMode,
   online,
   onOpenChat,
@@ -117,6 +120,7 @@ function ResultsView({
   | "playerId"
   | "onLeave"
   | "onAgain"
+  | "onLobby"
   | "onSetMode"
   | "online"
   | "onOpenChat"
@@ -216,6 +220,16 @@ function ResultsView({
             >
               Bir tur daha 💞
             </button>
+            {isHost && (
+              <button
+                type="button"
+                className="btn btn--soft"
+                onClick={onLobby}
+                disabled={!online}
+              >
+                Oyun değiştir
+              </button>
+            )}
             <button type="button" className="btn btn--ghost" onClick={onLeave}>
               Odadan ayrıl
             </button>
@@ -223,48 +237,6 @@ function ResultsView({
         </section>
       </main>
     </div>
-  );
-}
-
-function RoomTop({
-  code,
-  onLeave,
-  onOpenChat,
-  unreadChat,
-}: {
-  code: string;
-  onLeave: () => void;
-  onOpenChat: () => void;
-  unreadChat: number;
-}) {
-  return (
-    <header className="room-top">
-      <Logo />
-      <div className="room-top__actions">
-        <span className="room-code-chip">
-          oda <strong>{code}</strong>
-        </span>
-        <button
-          type="button"
-          className={`btn btn--ghost btn--small room-chat-button ${
-            unreadChat > 0 ? "has-unread" : ""
-          }`}
-          onClick={onOpenChat}
-          aria-label="Oda sohbetini aç"
-        >
-          <span aria-hidden="true">💬</span>
-          <span className="room-chat-button__label">Sohbet</span>
-          {unreadChat > 0 && (
-            <span className="chat-badge" aria-label={`${unreadChat} yeni mesaj`}>
-              {unreadChat > 9 ? "9+" : unreadChat}
-            </span>
-          )}
-        </button>
-        <button type="button" className="btn btn--ghost btn--small" onClick={onLeave}>
-          Odadan ayrıl
-        </button>
-      </div>
-    </header>
   );
 }
 
@@ -336,7 +308,6 @@ function GameView({
   const partner = state.players.find((p) => p.id !== playerId);
   const guesser = state.players.find((p) => p.id !== state.subjectId);
   const partnerOffline = partner?.connected === false;
-  const viewerGuessed = reveal?.guesserId === playerId;
   const pickable = canPickAnswer({
     online,
     hasAnswered,
@@ -377,6 +348,12 @@ function GameView({
     const timer = setTimeout(() => setJudging(false), ANSWER_PENDING_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [judging]);
+
+  if (reveal?.mode === "frekans") {
+    return null;
+  }
+
+  const viewerGuessed = reveal?.guesserId === playerId;
 
   if (!question) {
     return (
@@ -729,11 +706,25 @@ export function RoomScreen({
   onSetGame,
   onSetMode,
   onAgain,
+  onLobby,
   online,
   onOpenChat,
   unreadChat,
 }: Props) {
   if (state.phase === "playing" || state.phase === "reveal") {
+    if (state.selectedGame === "frekans") {
+      return (
+        <FrekansGame
+          state={state}
+          playerId={playerId}
+          online={online}
+          onLeave={onLeave}
+          onAnswer={onAnswer}
+          onOpenChat={onOpenChat}
+          unreadChat={unreadChat}
+        />
+      );
+    }
     return (
       <GameView
         state={state}
@@ -750,12 +741,27 @@ export function RoomScreen({
   }
 
   if (state.phase === "results") {
+    if (state.selectedGame === "frekans") {
+      return (
+        <FrekansResults
+          state={state}
+          playerId={playerId}
+          online={online}
+          onLeave={onLeave}
+          onAgain={onAgain}
+          onLobby={onLobby}
+          onOpenChat={onOpenChat}
+          unreadChat={unreadChat}
+        />
+      );
+    }
     return (
       <ResultsView
         state={state}
         playerId={playerId}
         onLeave={onLeave}
         onAgain={onAgain}
+        onLobby={onLobby}
         onSetMode={onSetMode}
         online={online}
         onOpenChat={onOpenChat}
@@ -868,6 +874,36 @@ export function RoomScreen({
                 </span>
               </button>
 
+              <button
+                type="button"
+                className={`room-game ${
+                  selectedGame === "frekans" ? "is-selected" : ""
+                }`}
+                aria-pressed={selectedGame === "frekans"}
+                onClick={() => onSetGame("frekans")}
+                disabled={!isHost || !online}
+              >
+                <span className="room-game__tag">
+                  {selectedGame === "frekans"
+                    ? "seçildi ✓"
+                    : isHost
+                      ? "oynanabilir"
+                      : "oda sahibi seçecek"}
+                </span>
+                <span className="room-game__emoji" aria-hidden="true">
+                  📻
+                </span>
+                <strong>Frekans</strong>
+                <small>Aynı soruya gizli cevap; aynı seçim uyum</small>
+                <span className="room-game__cta">
+                  {selectedGame === "frekans"
+                    ? "Seçildi"
+                    : isHost
+                      ? "Bu oyunu seç"
+                      : "Oda sahibi seçecek"}
+                </span>
+              </button>
+
               <article className="room-game room-game--soon">
                 <span className="room-game__tag room-game__tag--soon">yakında</span>
                 <span className="room-game__emoji" aria-hidden="true">
@@ -875,15 +911,6 @@ export function RoomScreen({
                 </span>
                 <strong>Hafıza Bahçesi</strong>
                 <small>Ortak bahçede kart çiftleri</small>
-              </article>
-
-              <article className="room-game room-game--soon">
-                <span className="room-game__tag room-game__tag--soon">yakında</span>
-                <span className="room-game__emoji" aria-hidden="true">
-                  🫧
-                </span>
-                <strong>Aynı Anda</strong>
-                <small>Aynı şeyi seçince uyum</small>
               </article>
             </div>
 
@@ -904,7 +931,7 @@ export function RoomScreen({
           </p>
         )}
 
-        {bothHere && selectedGame && (
+        {bothHere && selectedGame === "know-me" && (
           <section className="mode-card" aria-labelledby="mode-title">
             <div className="mode-card__head">
               <p className="eyebrow">nasıl oynayalım?</p>
@@ -925,13 +952,21 @@ export function RoomScreen({
           <section className="game-cta game-cta--ready">
             <div className="game-cta__copy">
               <span className="game-cta__badge">
-                oyun 01 · {modeLabel(state.mode).toLowerCase()}
+                {selectedGame === "frekans"
+                  ? "oyun 02 · frekans"
+                  : `oyun 01 · ${modeLabel(state.mode).toLowerCase()}`}
               </span>
-              <h2>Beni Ne Kadar Tanıyorsun?</h2>
+              <h2>
+                {selectedGame === "frekans"
+                  ? "Frekans"
+                  : "Beni Ne Kadar Tanıyorsun?"}
+              </h2>
               <p>
-                {state.mode === "test"
-                  ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
-                  : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
+                {selectedGame === "frekans"
+                  ? "Aynı soruya ikiniz de gizli cevap verin. Aynı cevabı seçerseniz uyum artar; sonunda nerede ayrıştığınızı görün."
+                  : state.mode === "test"
+                    ? "Altı soru, dört seçenek. Doğru tahmin bir puan, yanlış tahmin tatlı bir kahkaha."
+                    : "Altı soru, yazılı cevap. Konu olan kişi tahmini değerlendirir; doğruysa puan."}
               </p>
             </div>
             <div className="game-cta__action">
@@ -941,7 +976,9 @@ export function RoomScreen({
                 onClick={onStart}
                 disabled={!online}
               >
-                {modeLabel(state.mode)} modunda başla 💌
+                {selectedGame === "frekans"
+                  ? "Frekans ile başla 📻"
+                  : `${modeLabel(state.mode)} modunda başla 💌`}
               </button>
             </div>
           </section>

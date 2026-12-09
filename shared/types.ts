@@ -7,7 +7,7 @@ export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
 export type GameMode = "test" | "classic";
-export type GameId = "know-me";
+export type GameId = "know-me" | "frekans";
 
 export type Question = {
   id: string;
@@ -41,7 +41,25 @@ export type ClassicReveal = {
   correct: boolean | null;
 };
 
-export type Reveal = TestReveal | ClassicReveal;
+export type FrekansReveal = {
+  mode: "frekans";
+  answers: Record<string, number>;
+  matched: boolean;
+};
+
+export type Reveal = TestReveal | ClassicReveal | FrekansReveal;
+
+export type FrekansRoundResult = {
+  question: Question;
+  answers: Record<string, number>;
+  matched: boolean;
+};
+
+export type FrekansSummary = {
+  matched: number;
+  total: number;
+  history: FrekansRoundResult[];
+};
 
 export type ChatMessage = {
   id: string;
@@ -62,6 +80,7 @@ export type RoomSnapshot = {
   question: Question | null;
   answeredPlayerIds: string[];
   reveal: Reveal | null;
+  frekansSummary: FrekansSummary | null;
 };
 
 export type AnswerPayload = { optionIndex: number } | { text: string };
@@ -77,6 +96,7 @@ export type ClientToServerEvents = {
   "game:answer": (payload: AnswerPayload) => void;
   "game:judge": (payload: { correct: boolean }) => void;
   "game:again": () => void;
+  "game:lobby": () => void;
   "room:leave": () => void;
 };
 

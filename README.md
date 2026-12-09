@@ -1,15 +1,19 @@
 # İkimiz
 
 Çiftlerin iki ayrı telefondan canlı oynadığı, tatlı arayüzlü mini oyun sitesi.
-Tek oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi tanıma.
+Oyunlar:
+
+- **Beni Ne Kadar Tanıyorsun?** — sırayla birbirinizi tanıma; Test veya Klasik mod.
+- **Frekans** — aynı soruya ikiniz de gizli cevap; aynı cevap uyum kazandırır.
 
 ## Nasıl çalışır?
 
 - Hesap yok. Biri oda kurar, 5 harfli kodu veya davet linkini paylaşır.
 - Diğeri linke tıklayıp aynı odaya katılır.
-- İki oyuncu bağlanınca **oyun listesi** açılır. Oyunu ve modu oda sahibi seçer;
-  seçim iki cihazda da anında görünür.
-- Seçilen oyun için **Test** (4 seçenek) veya **Klasik** (cevabı yaz) modu seçilir.
+- İki oyuncu bağlanınca **oyun listesi** açılır. Oyunu (ve gerekiyorsa modu)
+  oda sahibi seçer; seçim iki cihazda da anında görünür.
+- **Beni Ne Kadar Tanıyorsun?** için **Test** (4 seçenek) veya **Klasik**
+  (sadece tahmin eden yazar, konu onaylar) modu seçilir.
 - Oda içinde her ekrandan açılabilen **anlık sohbet** vardır. Mesajlar sadece
   odadaki iki kişiye görünür, bellekte tutulur ve oyuncu ayrılınca silinir.
 - İki oyuncu da aynı anda oynar; cevaplar ikisi de gönderene kadar gizli kalır.
@@ -17,8 +21,11 @@ Tek oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi ta
   Klasik modda yalnızca tahmin eden cevabı yazar; tahmin açılınca konu olan
   kişi “Bildi / Bilemedi” diyerek puanı verir. Klasikte karar verilene kadar
   sıradaki soruya geçilmez; konunun kendi cevabı kaydedilmez veya gösterilmez.
-- 6 tur sonunda skorlar ve uyum yüzdesi görünür. Sonuç ekranında mod
-  değiştirilip tek tıkla yeniden oynanabilir.
+- **Frekans** 6 tur sürer. Her turda ikiniz de aynı soruya gizli cevap verirsiniz;
+  ikiniz de seçince cevaplar açılır. Aynı cevap uyumu +1 artırır. Sonuçta uyum
+  yüzdesi ve ayrıştığınız sorular listelenir.
+- 6 tur sonunda skorlar/uyum görünür. Sonuç ekranında “Bir tur daha” aynı oyunu
+  yeniden başlatır; oda sahibi “Oyun değiştir” ile lobiye dönüp diğer oyunu seçebilir.
 
 ## Geliştirme
 

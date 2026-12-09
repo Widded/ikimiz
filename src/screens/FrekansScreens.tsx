@@ -1,0 +1,389 @@
+import { useEffect, useState } from "react";
+import { AVATARS } from "../../shared/avatars";
+import { TOTAL_ROUNDS, type FrekansSummary, type RoomSnapshot } from "../../shared/types";
+import { RoomTop } from "../components/RoomTop";
+import { ANSWER_PENDING_TIMEOUT_MS, canPickAnswer } from "../lib/answerLock";
+
+type GameProps = {
+  state: RoomSnapshot;
+  playerId: string;
+  online: boolean;
+  onLeave: () => void;
+  onAnswer: (optionIndex: number) => void;
+  onOpenChat: () => void;
+  unreadChat: number;
+};
+
+type ResultsProps = Omit<GameProps, "onAnswer"> & {
+  onAgain: () => void;
+  onLobby: () => void;
+};
+
+function PlayerChip({
+  player,
+  isYou,
+}: {
+  player: RoomSnapshot["players"][number] | undefined;
+  isYou?: boolean;
+}) {
+  if (!player) return null;
+  return (
+    <div className={`frekans-player ${isYou ? "frekans-player--you" : ""}`}>
+      <span className="frekans-player__avatar" aria-hidden="true">
+        {AVATARS[player.avatar].emoji}
+      </span>
+      <strong>{player.name}</strong>
+      <small>{isYou ? "sen" : "aşkın"}</small>
+    </div>
+  );
+}
+
+export function FrekansGame({
+  state,
+  playerId,
+  online,
+  onLeave,
+  onAnswer,
+  onOpenChat,
+  unreadChat,
+}: GameProps) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const question = state.question;
+  const reveal = state.reveal?.mode === "frekans" ? state.reveal : null;
+  const summary = state.frekansSummary;
+  const hasAnswered = state.answeredPlayerIds.includes(playerId);
+  const you = state.players.find((player) => player.id === playerId);
+  const partner = state.players.find((player) => player.id !== playerId);
+  const round = (state.roundIndex ?? 0) + 1;
+  const partnerOffline = partner?.connected === false;
+  const pickable = canPickAnswer({
+    online,
+    hasAnswered,
+    reveal: Boolean(reveal),
+    selected,
+  });
+
+  useEffect(() => {
+    setSelected(null);
+  }, [state.roundIndex]);
+
+  useEffect(() => {
+    if (!online) setSelected(null);
+  }, [online]);
+
+  useEffect(() => {
+    if (selected === null || hasAnswered || reveal || !online) return;
+    const timer = setTimeout(() => setSelected(null), ANSWER_PENDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [selected, hasAnswered, reveal, online]);
+
+  if (!question) {
+    return (
+      <div className="room-page">
+        <RoomTop
+          code={state.code}
+          onLeave={onLeave}
+          onOpenChat={onOpenChat}
+          unreadChat={unreadChat}
+        />
+        <main className="room">
+          <section className="room-panel--placeholder">
+            <span className="room-panel__emoji" aria-hidden="true">
+              📻
+            </span>
+            <h1>Soru hazırlanıyor…</h1>
+            <p>Frekansınız ayarlanıyor.</p>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="room-page game-page">
+      <RoomTop
+        code={state.code}
+        onLeave={onLeave}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
+      />
+      <main className="game frekans-game" aria-labelledby="frekans-question">
+        <p className="sr-only" aria-live="polite">
+          {reveal
+            ? reveal.matched
+              ? "Aynı cevabı seçtiniz. Uyum bir arttı."
+              : "Farklı cevaplar seçtiniz."
+            : `Frekans, soru ${round} / ${TOTAL_ROUNDS}.`}
+        </p>
+
+        <section className="frekans-scorebar" aria-label="Uyum durumu">
+          <PlayerChip player={you} isYou />
+          <div className="frekans-heart">
+            <span aria-hidden="true">💞</span>
+            <strong>{summary?.matched ?? 0}</strong>
+            <small>uyum</small>
+          </div>
+          <PlayerChip player={partner} />
+        </section>
+
+        <div className="round-meter" aria-label={`Soru ${round} / ${TOTAL_ROUNDS}`}>
+          {Array.from({ length: TOTAL_ROUNDS }, (_, index) => (
+            <span
+              key={index}
+              className={`round-meter__dot ${
+                index < (state.roundIndex ?? 0) ? "is-done" : ""
+              } ${index === state.roundIndex ? "is-current" : ""}`}
+            />
+          ))}
+        </div>
+
+        {partnerOffline && (
+          <p className="game-wait-banner">
+            <span className="pulse-dot" aria-hidden="true" />
+            Aşkının bağlantısı bekleniyor…
+          </p>
+        )}
+
+        <section className="question-card frekans-question">
+          {reveal?.matched && (
+            <div className="heart-burst" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, index) => (
+                <span key={index} className={`heart-burst__piece heart-burst__piece--${index + 1}`}>
+                  💗
+                </span>
+              ))}
+            </div>
+          )}
+
+          <p className="question-card__turn">frekans · ikiniz de cevaplayın</p>
+          <h1 id="frekans-question" className="question-card__question">
+            {question.text}
+          </h1>
+          <p className="question-card__hint">
+            {reveal
+              ? reveal.matched
+                ? "Aynı frekanstasınız! İkiniz de aynı cevabı seçtiniz. 💞"
+                : "Bu soruda ayrıştınız. Farklı cevaplar da frekansın bir parçası. 💔"
+              : "Kendi cevabınızı seçin. Aynı cevabı seçerseniz uyum +1."}
+          </p>
+
+          <div className="option-grid">
+            {question.options.map((option, index) => {
+              const yourAnswer = reveal ? reveal.answers[playerId] : selected;
+              const partnerAnswer = reveal ? reveal.answers[partner?.id ?? ""] : null;
+              const isOwn = yourAnswer === index;
+              const isPartner = partnerAnswer === index;
+              const isMatch = Boolean(reveal?.matched) && isOwn && isPartner;
+              const classes = [
+                "option",
+                !reveal && isOwn ? "is-selected" : "",
+                isPartner && !isOwn ? "is-frekans-partner" : "",
+                isMatch ? "is-match" : "",
+                !reveal && hasAnswered ? "is-locked" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  className={classes}
+                  disabled={!pickable}
+                  onClick={() => {
+                    if (!pickable) return;
+                    setSelected(index);
+                    onAnswer(index);
+                  }}
+                >
+                  <span className="option__key" aria-hidden="true">
+                    {String.fromCharCode(65 + index)}
+                  </span>
+                  <span className="option__label">{option}</span>
+                  {reveal && (isOwn || isPartner) && (
+                    <span className="option__tag">
+                      {isMatch
+                        ? "ikiniz de 💞"
+                        : isOwn
+                          ? "senin cevabın"
+                          : "aşkının cevabı"}
+                    </span>
+                  )}
+                  {!reveal && isOwn && <span className="option__tag">seçtin</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          {!reveal && hasAnswered && (
+            <p className="waiting-note">
+              <span className="waiting-note__heart" aria-hidden="true">
+                📻
+              </span>
+              Cevabın kaydedildi. Aşkının cevabı bekleniyor
+              <span className="waiting-dots" aria-hidden="true">
+                <span>.</span>
+                <span>.</span>
+                <span>.</span>
+              </span>
+            </p>
+          )}
+
+          {reveal && (
+            <div className="reveal-progress" aria-hidden="true">
+              <span />
+            </div>
+          )}
+        </section>
+
+        <p className="game-footnote">
+          {reveal
+            ? "Sıradaki soru geliyor…"
+            : "Aynı cevap = +1 uyum. Cevaplar ikiniz de seçene kadar gizli 💞"}
+        </p>
+      </main>
+    </div>
+  );
+}
+
+function resultTier(percent: number) {
+  if (percent === 100) {
+    return {
+      title: "Aynı frekansta titreşiyorsunuz.",
+      line: "Altı sorunun altısı da aynı. Kanalınız hiç şaşmıyor. 💞",
+    };
+  }
+  if (percent >= 67) {
+    return {
+      title: "Frekanslarınız çok yakın.",
+      line: "Ufak tefek farklar var; ama sinyal güçlü. 💗",
+    };
+  }
+  if (percent >= 34) {
+    return {
+      title: "Arada güzel farklar var.",
+      line: "Aynı şarkıda farklı notalar; ikiniz de aynı melodidesiniz. 💌",
+    };
+  }
+  return {
+    title: "İki ayrı radyo, aynı evde.",
+    line: "Biraz daha frekans ayarı yapabilirsiniz. ☕",
+  };
+}
+
+export function FrekansResults({
+  state,
+  playerId,
+  online,
+  onLeave,
+  onAgain,
+  onLobby,
+  onOpenChat,
+  unreadChat,
+}: ResultsProps) {
+  const summary: FrekansSummary | null = state.frekansSummary;
+  const matched = summary?.matched ?? 0;
+  const total = summary?.total ?? TOTAL_ROUNDS;
+  const percent = Math.round((matched / total) * 100);
+  const tier = resultTier(percent);
+  const partner = state.players.find((player) => player.id !== playerId);
+  const isHost = state.players.find((player) => player.id === playerId)?.isHost ?? false;
+  const bothConnected =
+    state.players.length === 2 && state.players.every((player) => player.connected);
+  const divergences = (summary?.history ?? []).filter((entry) => !entry.matched);
+
+  return (
+    <div className="room-page">
+      <RoomTop
+        code={state.code}
+        onLeave={onLeave}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
+      />
+      <main className="results frekans-results" aria-labelledby="frekans-results-title">
+        <section className="results-hero">
+          <p className="eyebrow">frekans bitti · altı soru</p>
+          <h1 id="frekans-results-title">{tier.title}</h1>
+          <p className="results-hero__line">{tier.line}</p>
+
+          <div className="love-meter">
+            <p className="love-meter__label">uyum yüzdeniz</p>
+            <p className="love-meter__value">%{percent}</p>
+            <div className="love-meter__track" aria-hidden="true">
+              <span style={{ width: `${percent}%` }} />
+            </div>
+            <p className="love-meter__note">
+              {matched} / {total} soruda aynı cevabı seçtiniz
+            </p>
+          </div>
+
+          <section className="diverge-card" aria-labelledby="diverge-title">
+            <p className="next-mode__label">frekans farkları</p>
+            <h2 id="diverge-title">Ayrıştığınız konular</h2>
+            {divergences.length === 0 ? (
+              <p className="diverge-empty">
+                Hiç ayrışmadınız. Aynı frekansta, aynı şarkıdasınız. 💞
+              </p>
+            ) : (
+              <div className="diverge-list">
+                {divergences.map((entry) => {
+                  const yourIndex = entry.answers[playerId];
+                  const partnerIndex = partner ? entry.answers[partner.id] : undefined;
+                  return (
+                    <article key={entry.question.id} className="diverge-item">
+                      <p className="diverge-item__question">{entry.question.text}</p>
+                      <div className="diverge-item__answers">
+                        <span>
+                          <strong>sen</strong>
+                          {entry.question.options[yourIndex] ?? "—"}
+                        </span>
+                        <span>
+                          <strong>aşkın</strong>
+                          {partner && partnerIndex !== undefined
+                            ? entry.question.options[partnerIndex]
+                            : "—"}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <p className="results__summary">
+            {!online
+              ? "Bağlantı geri gelince yeni tur başlatabilirsin."
+              : bothConnected
+                ? "Yeni turda skorlar ve frekans sıfırlanır; yeni altı soru gelir."
+                : "Aşkının bağlantısı geri gelince yeni tur başlatabilirsin."}
+          </p>
+
+          <div className="results__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={onAgain}
+              disabled={!online || !bothConnected}
+            >
+              Bir tur daha 💞
+            </button>
+            {isHost && (
+              <button
+                type="button"
+                className="btn btn--soft"
+                onClick={onLobby}
+                disabled={!online}
+              >
+                Oyun değiştir
+              </button>
+            )}
+            <button type="button" className="btn btn--ghost" onClick={onLeave}>
+              Odadan ayrıl
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

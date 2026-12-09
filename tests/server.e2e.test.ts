@@ -227,7 +227,56 @@ describe("Socket.IO sunucusu", () => {
     const revealP = waitForState(A, (s) => s.phase === "reveal");
     B2.emit("game:answer", { optionIndex: 2 });
     const reveal = await revealP;
-    expect(reveal.reveal?.correct).toBe(true);
+    expect(reveal.reveal).toMatchObject({ correct: true });
+  });
+
+  it("frekansı iki cihazda oynatır, uyum özeti ve lobi dönüşü verir", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+    await selectGame(A, "frekans");
+
+    const startP = waitForState(A, (s) => s.phase === "playing");
+    A.emit("game:start");
+    const started = await startP;
+    expect(started.selectedGame).toBe("frekans");
+    expect(started.subjectId).toBeNull();
+
+    let state = started;
+    for (let round = 0; round < 6; round += 1) {
+      const bothP = waitForState(
+        A,
+        (s) =>
+          round < 5
+            ? s.phase === "playing" && s.roundIndex === round + 1
+            : s.phase === "results",
+      );
+      const revealP = waitForState(A, (s) => s.reveal?.mode === "frekans");
+      A.emit("game:answer", { optionIndex: 0 });
+      B.emit("game:answer", { optionIndex: 0 });
+      const reveal = await revealP;
+      expect(reveal.reveal).toMatchObject({ mode: "frekans", matched: true });
+      state = await bothP;
+    }
+
+    expect(state.phase).toBe("results");
+    expect(state.frekansSummary?.matched).toBe(6);
+    expect(state.frekansSummary?.history).toHaveLength(6);
+
+    const guestLobby = waitForError(B);
+    B.emit("game:lobby");
+    expect(await guestLobby).toContain("oda sahibi");
+
+    const lobbyP = waitForState(A, (s) => s.phase === "lobby");
+    A.emit("game:lobby");
+    const lobby = await lobbyP;
+    expect(lobby.selectedGame).toBeNull();
+    expect(lobby.frekansSummary).toBeNull();
   });
 
   it("odaya özel sohbeti iki cihaza anlık yayınlar", async () => {
@@ -268,11 +317,11 @@ describe("Socket.IO sunucusu", () => {
     const b = await joinRoom(B, a.joined.code);
     await hostSawTwo;
 
+    await selectGame(A);
     const modeA = waitForState(A, (s) => s.mode === "classic");
     const modeB = waitForState(B, (s) => s.mode === "classic");
     A.emit("room:set-mode", { mode: "classic" });
     await Promise.all([modeA, modeB]);
-    await selectGame(A);
 
     const startP = waitForState(A, (s) => s.phase === "playing");
     A.emit("game:start");
