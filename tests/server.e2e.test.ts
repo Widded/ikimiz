@@ -132,6 +132,9 @@ describe("Socket.IO sunucusu", () => {
     const guestGameError = waitForError(B);
     B.emit("room:set-game", { gameId: "know-me" });
     expect(await guestGameError).toContain("oda sahibi");
+    const guestModeError = waitForError(B);
+    B.emit("room:set-mode", { mode: "classic" });
+    expect(await guestModeError).toContain("oda sahibi");
     const startA = waitForState(A, (s) => s.phase === "playing");
     const startB = waitForState(B, (s) => s.phase === "playing");
     A.emit("game:start");
@@ -225,6 +228,34 @@ describe("Socket.IO sunucusu", () => {
     B2.emit("game:answer", { optionIndex: 2 });
     const reveal = await revealP;
     expect(reveal.reveal?.correct).toBe(true);
+  });
+
+  it("odaya özel sohbeti iki cihaza anlık yayınlar", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+
+    const firstA = waitForState(A, (s) => s.messages.length === 1);
+    const firstB = waitForState(B, (s) => s.messages.length === 1);
+    A.emit("room:chat", { text: "  Selam aşkım  " });
+    const [chatA, chatB] = await Promise.all([firstA, firstB]);
+
+    expect(chatA.messages[0]).toMatchObject({
+      playerId: a.joined.playerId,
+      text: "Selam aşkım",
+    });
+    expect(chatB.messages[0].text).toBe("Selam aşkım");
+
+    const replyP = waitForState(A, (s) => s.messages.length === 2);
+    B.emit("room:chat", { text: "Ben de seni" });
+    const reply = await replyP;
+    expect(reply.messages[1].text).toBe("Ben de seni");
+    expect(reply.messages[1].playerId).not.toBe(a.joined.playerId);
   });
 
   it("klasik modda yazılı cevapları açar, konu onaylayınca puan verir", async () => {

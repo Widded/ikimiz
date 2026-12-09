@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId } from "../shared/avatars";
 import type { GameId, GameMode, RoomSnapshot } from "../shared/types";
+import { ChatPanel } from "./components/ChatPanel";
 import { FloatingHearts } from "./components/FloatingHearts";
 import { Toast, type ToastMessage } from "./components/Toast";
 import { readRoomCode, updateRoomUrl } from "./lib/invite";
@@ -43,6 +44,8 @@ export default function App() {
   const previousPlayerCount = useRef(0);
   const rejoinPending = useRef(false);
   const intent = useRef<Intent>("idle");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [lastSeenChat, setLastSeenChat] = useState(0);
 
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -208,6 +211,17 @@ export default function App() {
     socket.emit("game:start");
   }
 
+  useEffect(() => {
+    setChatOpen(false);
+    setLastSeenChat(0);
+  }, [room?.code]);
+
+  useEffect(() => {
+    if (chatOpen && room) {
+      setLastSeenChat(room.messages.length);
+    }
+  }, [chatOpen, room?.messages.length]);
+
   function setGame(gameId: GameId) {
     socket.emit("room:set-game", { gameId });
   }
@@ -228,6 +242,10 @@ export default function App() {
     socket.emit("game:judge", { correct });
   }
 
+  function sendChat(text: string) {
+    socket.emit("room:chat", { text });
+  }
+
   function playAgain() {
     socket.emit("game:again");
   }
@@ -246,6 +264,9 @@ export default function App() {
 
   const shouldResume =
     session !== null && room === null && (!initialCode || initialCode === session.code);
+  const unreadChat = room
+    ? Math.max(0, room.messages.length - lastSeenChat)
+    : 0;
 
   return (
     <>
@@ -258,19 +279,32 @@ export default function App() {
       <Toast toast={toast} onClose={closeToast} />
 
       {room && session ? (
-        <RoomScreen
-          state={room}
-          playerId={session.playerId}
-          onLeave={leaveRoom}
-          onStart={startGame}
-          onAnswer={answerQuestion}
-          onAnswerText={answerText}
-          onJudge={judgeAnswer}
-          onSetGame={setGame}
-          onSetMode={setGameMode}
-          onAgain={playAgain}
-          online={status === "online"}
-        />
+        <>
+          <RoomScreen
+            state={room}
+            playerId={session.playerId}
+            onLeave={leaveRoom}
+            onStart={startGame}
+            onAnswer={answerQuestion}
+            onAnswerText={answerText}
+            onJudge={judgeAnswer}
+            onSetGame={setGame}
+            onSetMode={setGameMode}
+            onAgain={playAgain}
+            online={status === "online"}
+            onOpenChat={() => setChatOpen(true)}
+            unreadChat={unreadChat}
+          />
+          {chatOpen && (
+            <ChatPanel
+              state={room}
+              playerId={session.playerId}
+              online={status === "online"}
+              onClose={() => setChatOpen(false)}
+              onSend={sendChat}
+            />
+          )}
+        </>
       ) : shouldResume ? (
         <ResumeScreen onAbandon={abandonResume} />
       ) : (

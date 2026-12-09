@@ -82,8 +82,9 @@ describe("klasik mod", () => {
     expect(() => engine.submitTextAnswer(c.code, c.playerId, "Yaz")).toThrow("seçeneklerden");
   });
 
-  it("mod yalnızca lobide veya sonuçta değişir", () => {
+  it("modu yalnızca oda sahibi ve yalnızca lobide/sonuçta değiştirir", () => {
     expect(engine.getSnapshot(a.code)!.mode).toBe("classic");
+    expect(() => engine.setMode(a.code, b.playerId, "test")).toThrow("oda sahibi");
     expect(() => engine.setMode(a.code, a.playerId, "test")).toThrow("değiştirilemez");
   });
 

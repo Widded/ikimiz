@@ -7,9 +7,11 @@ Tek oyun: **Beni Ne Kadar Tanıyorsun?** — altı soru, sırayla birbirinizi ta
 
 - Hesap yok. Biri oda kurar, 5 harfli kodu veya davet linkini paylaşır.
 - Diğeri linke tıklayıp aynı odaya katılır.
-- İki oyuncu bağlanınca **oyun listesi** açılır. Oyunu oda sahibi seçer; seçim
-  iki cihazda da anında görünür.
+- İki oyuncu bağlanınca **oyun listesi** açılır. Oyunu ve modu oda sahibi seçer;
+  seçim iki cihazda da anında görünür.
 - Seçilen oyun için **Test** (4 seçenek) veya **Klasik** (cevabı yaz) modu seçilir.
+- Oda içinde her ekrandan açılabilen **anlık sohbet** vardır. Mesajlar sadece
+  odadaki iki kişiye görünür, bellekte tutulur ve oyuncu ayrılınca silinir.
 - İki oyuncu da aynı anda oynar; cevaplar ikisi de gönderene kadar gizli kalır.
 - Test modunda doğru tahmin otomatik puan alır. Klasik modda iki taraf da
   cevabı yazar; cevaplar açılınca konu olan kişi “Bildi / Bilemedi” diyerek
@@ -50,6 +52,8 @@ istemci başlığı taklit edebilir.
 - Odalar bellekte tutulur. Veritabanı, hesap, sohbet, dosya yükleme ve analitik yok.
 - 24 soruluk sabit havuz; aynı odada havuz tükenene kadar soru tekrar etmez.
 - Oda başına 2 oyuncu; IP başına saatte 10 oda sınırı.
+- Sohbet: metin, mesaj başına 240 karakter, son 50 mesaj, oyuncu başına dakikada
+  30 mesaj. Kalıcı değildir; moderasyon/şikayet akışı yoktur.
 - Üretimde tek servis: Express, `dist/` istemcisini ve Socket.IO'yu aynı porttan sunar.
 
 ## Sınırlar (v1)

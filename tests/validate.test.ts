@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeAnswerText,
   normalizeAvatar,
+  normalizeChatText,
   normalizeCode,
   normalizeGameId,
   normalizeMode,
@@ -108,6 +109,23 @@ describe("normalizeAnswerText", () => {
 
   it("metin olmayan değeri reddeder", () => {
     expect(() => normalizeAnswerText(5)).toThrow("1–80");
+  });
+});
+
+describe("normalizeChatText", () => {
+  it("boşlukları toparlar ve kontrol karakterlerini temizler", () => {
+    expect(normalizeChatText("  Seni   çok özledim ")).toBe("Seni çok özledim");
+    expect(normalizeChatText("a\nb")).toBe("a b");
+  });
+
+  it("1–240 karakter sınırını uygular", () => {
+    expect(() => normalizeChatText("   ")).toThrow("1–240");
+    expect(() => normalizeChatText("x".repeat(241))).toThrow("1–240");
+    expect(normalizeChatText("😍")).toBe("😍");
+  });
+
+  it("metin olmayan değeri reddeder", () => {
+    expect(() => normalizeChatText(5)).toThrow("1–240");
   });
 });
 

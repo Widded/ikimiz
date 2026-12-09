@@ -261,6 +261,9 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   tutulur ve `room:set-game` ile iki cihaza anında yayınlanır. Oyun seçilmeden
   mod/başlat bölümü görünmez ve sunucu oyunu başlatmaz. Oyuncu ayrılınca seçim
   sıfırlanır; host ayrılırsa kalan oyuncu yeni host olur ve seçebilir.
+- **Host kontrolü:** Oyun seçimini ve mod seçimini yalnızca oda sahibi yapar.
+  Diğer oyuncu seçimleri görür; sunucu da bu yetkiyi zorunlu tutar. Host ayrılırsa
+  kalan oyuncu host olur.
 - **Test:** Mevcut 4 seçenekli akış. Doğru tahmin otomatik +1.
 - **Klasik:** İki oyuncu da cevabı yazar. İkisi de gönderince cevaplar açılır;
   konu olan oyuncu tahmini görüp “Bildi / Bilemedi” der. “Bildi” ise tahmin eden
@@ -277,3 +280,11 @@ Oyun sayısı artmıyor; aynı oyun iki cevap moduyla oynanıyor.
   ayrılırsa oda lobiye döner; kopma durumunda jetonla dönüp karar verilebilir.
 - Testler: mod seçimi, yazılı cevap gizliliği, yalnız konunun karar vermesi,
   karar öncesi otomatik ilerlememe, puanlama, sonuçta mod değiştirme.
+- **Oda sohbeti:** Her oyuncu, lobi/oyun/sonuç ekranlarından açılan bir sohbet
+  paneliyle anlık mesajlaşır. Metin 1–240 karakter; sunucuda normalize edilir ve
+  React tarafından kaçışlanır. Son 50 mesaj bellekte tutulur, oyuncu ayrılınca
+  temizlenir. Oyuncu başına dakikada 30 mesaj sınırı vardır. Sohbet ikinci oyuncu
+  gelmeden de açılabilir; mesajlar partner katılınca görünür. Public moderasyon,
+  şikayet veya kalıcılık yoktur; bu v1 bilinçli sınırıdır.
+- `RoomSnapshot.messages` ile sohbet de oda state'ine dahildir; yeniden bağlanan
+  oyuncu geçmişi alır. `room:chat { text }` olayı ile gönderilir.

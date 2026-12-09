@@ -62,6 +62,18 @@ export function normalizeMode(raw: unknown): GameMode {
   return raw;
 }
 
+export function normalizeChatText(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new GameError("Mesaj 1–240 karakter olmalı.");
+  }
+  const cleaned = raw.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
+  const length = Array.from(cleaned).length;
+  if (length < 1 || length > 240) {
+    throw new GameError("Mesaj 1–240 karakter olmalı.");
+  }
+  return cleaned;
+}
+
 export function normalizeAnswerText(raw: unknown): string {
   if (typeof raw !== "string") {
     throw new GameError("Cevap 1–80 karakter olmalı.");

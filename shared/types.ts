@@ -44,11 +44,19 @@ export type ClassicReveal = {
 
 export type Reveal = TestReveal | ClassicReveal;
 
+export type ChatMessage = {
+  id: string;
+  playerId: string;
+  text: string;
+  at: number;
+};
+
 export type RoomSnapshot = {
   code: string;
   mode: GameMode;
   selectedGame: GameId | null;
   phase: Phase;
+  messages: ChatMessage[];
   players: PublicPlayer[];
   roundIndex: number | null;
   subjectId: string | null;
@@ -65,6 +73,7 @@ export type ClientToServerEvents = {
   "room:rejoin": (payload: { code: string; token: string }) => void;
   "room:set-game": (payload: { gameId: GameId }) => void;
   "room:set-mode": (payload: { mode: GameMode }) => void;
+  "room:chat": (payload: { text: string }) => void;
   "game:start": () => void;
   "game:answer": (payload: AnswerPayload) => void;
   "game:judge": (payload: { correct: boolean }) => void;

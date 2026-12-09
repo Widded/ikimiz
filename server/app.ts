@@ -12,6 +12,7 @@ import { RoomEngine } from "./roomEngine";
 import {
   normalizeAnswerText,
   normalizeAvatar,
+  normalizeChatText,
   normalizeCode,
   normalizeGameId,
   normalizeMode,
@@ -53,6 +54,11 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     max: options.rateLimitMax ?? 10,
     windowMs: 60 * 60 * 1000,
     maxKeys: options.rateLimitMaxKeys ?? 5_000,
+  });
+  const allowChat = createRateLimiter({
+    max: 30,
+    windowMs: 60 * 1000,
+    maxKeys: 5_000,
   });
   const envHops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
   const trustedProxyHops = Math.max(
@@ -207,6 +213,18 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           token: session.token,
         });
         broadcast(session.code);
+      });
+    });
+
+    socket.on("room:chat", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const text = normalizeChatText(readPayload(payload, "text"));
+        if (!allowChat(`${code}:${playerId}`)) {
+          throw new GameError("Biraz yavaş yaz 💌");
+        }
+        engine.sendMessage(code, playerId, text);
+        broadcast(code);
       });
     });
 

@@ -6,6 +6,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TOTAL_ROUNDS,
+  type ChatMessage,
   type GameId,
   type GameMode,
   type Phase,
@@ -33,6 +34,7 @@ type Room = {
   mode: GameMode;
   selectedGame: GameId | null;
   players: RoomPlayer[];
+  messages: ChatMessage[];
   phase: Phase;
   roundIndex: number | null;
   questions: readonly Question[];
@@ -83,6 +85,7 @@ export class RoomEngine {
       mode: "test",
       selectedGame: null,
       players: [player],
+      messages: [],
       phase: "lobby",
       roundIndex: null,
       questions: [],
@@ -118,6 +121,26 @@ export class RoomEngine {
     return this.session(room, player);
   }
 
+  sendMessage(code: string, playerId: string, text: string): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    const clean = text.trim();
+    if (Array.from(clean).length < 1 || Array.from(clean).length > 240) {
+      throw new GameError("Mesaj 1–240 karakter olmalı.");
+    }
+
+    room.messages.push({
+      id: randomUUID(),
+      playerId,
+      text: clean,
+      at: this.now(),
+    });
+    if (room.messages.length > 50) {
+      room.messages.splice(0, room.messages.length - 50);
+    }
+    return this.getSnapshot(code)!;
+  }
+
   setGame(code: string, playerId: string, gameId: GameId): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
@@ -134,6 +157,9 @@ export class RoomEngine {
   setMode(code: string, playerId: string, mode: GameMode): RoomSnapshot {
     const room = this.requireRoom(code);
     this.requirePlayer(room, playerId);
+    if (room.hostId !== playerId) {
+      throw new GameError("Modu yalnızca oda sahibi seçebilir.");
+    }
     if (room.phase !== "lobby" && room.phase !== "results") {
       throw new GameError("Mod şu an değiştirilemez.");
     }
@@ -313,6 +339,7 @@ export class RoomEngine {
     room.phase = "lobby";
     room.roundIndex = null;
     room.selectedGame = null;
+    room.messages = [];
     room.questions = [];
     room.subjectId = null;
     room.answers = {};
@@ -354,6 +381,7 @@ export class RoomEngine {
       mode: room.mode,
       selectedGame: room.selectedGame,
       phase: room.phase,
+      messages: room.messages.map((message) => ({ ...message })),
       players: room.players.map((p) => ({
         id: p.id,
         name: p.name,

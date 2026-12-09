@@ -24,6 +24,8 @@ type Props = {
   onSetMode: (mode: GameMode) => void;
   onAgain: () => void;
   online: boolean;
+  onOpenChat: () => void;
+  unreadChat: number;
 };
 
 function modeLabel(mode: GameMode): string {
@@ -107,19 +109,34 @@ function ResultsView({
   onAgain,
   onSetMode,
   online,
+  onOpenChat,
+  unreadChat,
 }: Pick<
   Props,
-  "state" | "playerId" | "onLeave" | "onAgain" | "onSetMode" | "online"
+  | "state"
+  | "playerId"
+  | "onLeave"
+  | "onAgain"
+  | "onSetMode"
+  | "online"
+  | "onOpenChat"
+  | "unreadChat"
 >) {
   const totalScore = state.players.reduce((sum, player) => sum + player.score, 0);
   const percent = Math.round((totalScore / TOTAL_ROUNDS) * 100);
   const tier = resultTier(percent);
   const bothConnected =
     state.players.length === 2 && state.players.every((player) => player.connected);
+  const isHost = state.players.find((player) => player.id === playerId)?.isHost ?? false;
 
   return (
     <div className="room-page">
-      <RoomTop code={state.code} onLeave={onLeave} />
+      <RoomTop
+        code={state.code}
+        onLeave={onLeave}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
+      />
       <main className="results" aria-labelledby="results-title">
         <section className="results-hero">
           <p className="eyebrow">oyun bitti · altı soru</p>
@@ -170,9 +187,15 @@ function ResultsView({
 
           <section className="next-mode" aria-label="Sıradaki tur modu">
             <p className="next-mode__label">sıradaki tur</p>
-            <ModePicker mode={state.mode} onSetMode={onSetMode} disabled={!online} />
+            <ModePicker
+              mode={state.mode}
+              onSetMode={onSetMode}
+              disabled={!online || !isHost}
+            />
             <p className="next-mode__note">
-              Modu değiştirip yeni turu başlatabilirsiniz.
+              {isHost
+                ? "Modu değiştirip yeni turu başlatabilirsin."
+                : "Modu oda sahibi seçer; seçim yeni turda geçerli."}
             </p>
           </section>
 
@@ -203,7 +226,17 @@ function ResultsView({
   );
 }
 
-function RoomTop({ code, onLeave }: { code: string; onLeave: () => void }) {
+function RoomTop({
+  code,
+  onLeave,
+  onOpenChat,
+  unreadChat,
+}: {
+  code: string;
+  onLeave: () => void;
+  onOpenChat: () => void;
+  unreadChat: number;
+}) {
   return (
     <header className="room-top">
       <Logo />
@@ -211,6 +244,22 @@ function RoomTop({ code, onLeave }: { code: string; onLeave: () => void }) {
         <span className="room-code-chip">
           oda <strong>{code}</strong>
         </span>
+        <button
+          type="button"
+          className={`btn btn--ghost btn--small room-chat-button ${
+            unreadChat > 0 ? "has-unread" : ""
+          }`}
+          onClick={onOpenChat}
+          aria-label="Oda sohbetini aç"
+        >
+          <span aria-hidden="true">💬</span>
+          <span className="room-chat-button__label">Sohbet</span>
+          {unreadChat > 0 && (
+            <span className="chat-badge" aria-label={`${unreadChat} yeni mesaj`}>
+              {unreadChat > 9 ? "9+" : unreadChat}
+            </span>
+          )}
+        </button>
         <button type="button" className="btn btn--ghost btn--small" onClick={onLeave}>
           Odadan ayrıl
         </button>
@@ -256,6 +305,8 @@ function GameView({
   onAnswerText,
   onJudge,
   online,
+  onOpenChat,
+  unreadChat,
 }: Pick<
   Props,
   | "state"
@@ -265,6 +316,8 @@ function GameView({
   | "onAnswerText"
   | "onJudge"
   | "online"
+  | "onOpenChat"
+  | "unreadChat"
 >) {
   const [selected, setSelected] = useState<number | null>(null);
   const [textAnswer, setTextAnswer] = useState("");
@@ -328,7 +381,12 @@ function GameView({
   if (!question) {
     return (
       <div className="room-page">
-        <RoomTop code={state.code} onLeave={onLeave} />
+        <RoomTop
+          code={state.code}
+          onLeave={onLeave}
+          onOpenChat={onOpenChat}
+          unreadChat={unreadChat}
+        />
         <main className="room">
           <section className="room-panel--placeholder">
             <span className="room-panel__emoji" aria-hidden="true">
@@ -390,7 +448,12 @@ function GameView({
 
   return (
     <div className="room-page game-page">
-      <RoomTop code={state.code} onLeave={onLeave} />
+      <RoomTop
+        code={state.code}
+        onLeave={onLeave}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
+      />
       <main className="game" aria-labelledby="question-title">
         <p className="sr-only" aria-live="polite">
           {reveal
@@ -680,6 +743,8 @@ export function RoomScreen({
   onSetMode,
   onAgain,
   online,
+  onOpenChat,
+  unreadChat,
 }: Props) {
   if (state.phase === "playing" || state.phase === "reveal") {
     return (
@@ -691,6 +756,8 @@ export function RoomScreen({
         onAnswerText={onAnswerText}
         onJudge={onJudge}
         online={online}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
       />
     );
   }
@@ -704,6 +771,8 @@ export function RoomScreen({
         onAgain={onAgain}
         onSetMode={onSetMode}
         online={online}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
       />
     );
   }
@@ -717,7 +786,12 @@ export function RoomScreen({
 
   return (
     <div className="room-page">
-      <RoomTop code={state.code} onLeave={onLeave} />
+      <RoomTop
+        code={state.code}
+        onLeave={onLeave}
+        onOpenChat={onOpenChat}
+        unreadChat={unreadChat}
+      />
       <main className="room">
         <div className="room-heading">
           <p className="eyebrow">
@@ -849,11 +923,14 @@ export function RoomScreen({
               <p className="eyebrow">nasıl oynayalım?</p>
               <h2 id="mode-title">Modu seçin.</h2>
               <p>
-                Test hızlı ve net; klasik daha kişisel. İkiniz de
-                değiştirebilirsiniz.
+                Test hızlı ve net; klasik daha kişisel. Modu oda sahibi seçer.
               </p>
             </div>
-            <ModePicker mode={state.mode} onSetMode={onSetMode} disabled={!online} />
+            <ModePicker
+              mode={state.mode}
+              onSetMode={onSetMode}
+              disabled={!online || !isHost}
+            />
           </section>
         )}
 
