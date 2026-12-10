@@ -11,6 +11,8 @@ Oyunlar:
   çizersiniz, sonra çizimler alt alta açılır. Kazanan yok, galeri sizin.
 - **20 TL'ye Randevu** — 20 TL sanal bütçeyle 10 randevu kartını açık artırmayla
   toplayın; sonunda planlarınızı birbirinize 1–10 puanlayın.
+- **Hikâye Zinciri** — iki hikâye, seçtiğiniz kadar aşama. Her turda hikâyeler
+  el değiştirir; karşı taraf yalnızca son 2–3 kelimeyi görür.
 
 ## Nasıl çalışır?
 
@@ -46,6 +48,13 @@ Oyunlar:
   Sonunda her oyuncu karşı tarafın randevu planına 1–10 puan verir; puanlar iki
   taraf da gönderene kadar gizlidir. Yüksek puan alan kazanır, eşitlik beraberliktir.
   Kart kataloğu 60 karttır (5 kategori × 12); her oyuna her kategoriden 2 kart girer.
+- **Hikâye Zinciri** iki ayrı hikâye üzerinden oynanır. Oda sahibi **2–6 aşama**
+  ve **son 2 veya 3 kelime** ipucu ayarını seçer. Her aşamada iki oyuncu da
+  aynı anda bir cümle yazar; cümleler karşı tarafın hikâyesine eklenir ve
+  hikâyeler el değiştirir. Karşı tarafa tam hikâye değil, yalnızca son 2–3
+  kelime gösterilir. Aşama başına 60 saniye vardır; süre dolunca eksik cümle
+  “…” olarak eklenir. Sonunda iki hikâye, cümle yazarlarıyla birlikte açılır;
+  kazanan yoktur.
 
 ## Geliştirme
 
@@ -91,6 +100,7 @@ istemci başlığı taklit edebilir.
 - Odalar bellekte tutulur. Veritabanı, hesap, dosya depolama ve analitik yok.
 - 24 soruluk sabit havuz; aynı odada havuz tükenene kadar soru tekrar etmez.
 - 60 randevu kartı koddaki katalogda (`server/dateCards.ts`); her oyuna 10 kart girer.
+- Hikâye Zinciri metinleri odada bellekte tutulur; veritabanına yazılmaz.
 - Oda başına 2 oyuncu; IP başına saatte 10 oda sınırı.
 - Sohbet: metin, mesaj başına 240 karakter, son 50 mesaj, oyuncu başına dakikada
   30 mesaj. Kalıcı değildir; moderasyon/şikayet akışı yoktur.

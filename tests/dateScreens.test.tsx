@@ -60,6 +60,9 @@ function snapshot(budget: number): RoomSnapshot {
       ratings: null,
       winnerPlayerId: null,
     },
+    story: null,
+    storyStages: 4,
+    storyWords: 3,
   };
 }
 

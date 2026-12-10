@@ -313,6 +313,19 @@ export function HomeScreen({
                 Odayı kur →
               </a>
             </article>
+            <article className="game-card game-card--live">
+              <span className="game-card__tag">şimdi oynanabilir</span>
+              <div className="game-card__emoji" aria-hidden="true">
+                📖
+              </div>
+              <h3>Hikâye Zinciri</h3>
+              <p>
+                İki hikâye yazın; her turda son 2–3 kelimeyle devam edin.
+              </p>
+              <a className="game-card__link" href="#oyna">
+                Odayı kur →
+              </a>
+            </article>
           </div>
         </section>
       </main>

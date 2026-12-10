@@ -29,6 +29,9 @@ import {
   normalizeName,
   normalizeOptionIndex,
   normalizeScore,
+  normalizeStoryStages,
+  normalizeStoryText,
+  normalizeStoryWords,
   normalizeToken,
   normalizeVerdict,
 } from "./validate";
@@ -52,6 +55,7 @@ export type GameServerOptions = {
   dateCards?: readonly DateCard[];
   dateBudget?: number;
   dateRevealMs?: number;
+  storyRoundMs?: number;
   rateLimitMax?: number;
   rateLimitMaxKeys?: number;
   trustedProxyHops?: number;
@@ -73,6 +77,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     dateCards: options.dateCards ?? DATE_CARDS,
     dateBudget: options.dateBudget,
     dateRevealMs: options.dateRevealMs,
+    storyRoundMs: options.storyRoundMs,
     onAutoAdvance: (code) => broadcast(code),
   });
   const activeSockets = new Map<string, string>();
@@ -273,6 +278,33 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         const { code, playerId } = context(socket);
         const score = normalizeScore(readPayload(payload, "score"));
         engine.submitDateRating(code, playerId, score);
+        broadcast(code);
+      });
+    });
+
+    socket.on("story:submit", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const text = normalizeStoryText(readPayload(payload, "text"));
+        engine.submitStory(code, playerId, text);
+        broadcast(code);
+      });
+    });
+
+    socket.on("room:set-story-stages", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const stages = normalizeStoryStages(readPayload(payload, "stages"));
+        engine.setStoryStages(code, playerId, stages);
+        broadcast(code);
+      });
+    });
+
+    socket.on("room:set-story-words", (payload) => {
+      respond(socket, () => {
+        const { code, playerId } = context(socket);
+        const words = normalizeStoryWords(readPayload(payload, "words"));
+        engine.setStoryWords(code, playerId, words);
         broadcast(code);
       });
     });

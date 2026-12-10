@@ -11,6 +11,9 @@ import {
   normalizeName,
   normalizeOptionIndex,
   normalizeScore,
+  normalizeStoryStages,
+  normalizeStoryText,
+  normalizeStoryWords,
   normalizeToken,
   normalizeVerdict,
 } from "../server/validate";
@@ -82,6 +85,7 @@ describe("normalizeGameId", () => {
     expect(normalizeGameId("kim-daha")).toBe("kim-daha");
     expect(normalizeGameId("draw")).toBe("draw");
     expect(normalizeGameId("date")).toBe("date");
+    expect(normalizeGameId("story")).toBe("story");
   });
 
   it("henüz olmayan oyunu reddeder", () => {
@@ -163,6 +167,50 @@ describe("normalizeScore", () => {
     expect(() => normalizeScore(5.5)).toThrow("Puan");
     expect(() => normalizeScore("8")).toThrow("Puan");
     expect(() => normalizeScore(null)).toThrow("Puan");
+  });
+});
+
+describe("normalizeStoryText", () => {
+  it("boşlukları toparlar", () => {
+    expect(normalizeStoryText("  Bir   sabah  ")).toBe("Bir sabah");
+  });
+
+  it("kontrol karakterlerini boşluğa çevirir", () => {
+    expect(normalizeStoryText("Bir\nsabah")).toBe("Bir sabah");
+  });
+
+  it("1–240 sınırını uygular", () => {
+    expect(() => normalizeStoryText("   ")).toThrow("1–240");
+    expect(() => normalizeStoryText("x".repeat(241))).toThrow("1–240");
+    expect(() => normalizeStoryText(42)).toThrow("1–240");
+  });
+});
+
+describe("normalizeStoryStages", () => {
+  it("2–6 aralığını kabul eder", () => {
+    expect(normalizeStoryStages(2)).toBe(2);
+    expect(normalizeStoryStages(6)).toBe(6);
+  });
+
+  it("aralık dışını reddeder", () => {
+    expect(() => normalizeStoryStages(1)).toThrow("2–6");
+    expect(() => normalizeStoryStages(7)).toThrow("2–6");
+    expect(() => normalizeStoryStages(2.5)).toThrow("2–6");
+    expect(() => normalizeStoryStages("4")).toThrow("2–6");
+  });
+});
+
+describe("normalizeStoryWords", () => {
+  it("2 ve 3 değerlerini kabul eder", () => {
+    expect(normalizeStoryWords(2)).toBe(2);
+    expect(normalizeStoryWords(3)).toBe(3);
+  });
+
+  it("diğer değerleri reddeder", () => {
+    expect(() => normalizeStoryWords(1)).toThrow("2 veya 3");
+    expect(() => normalizeStoryWords(4)).toThrow("2 veya 3");
+    expect(() => normalizeStoryWords(2.5)).toThrow("2 veya 3");
+    expect(() => normalizeStoryWords("3")).toThrow("2 veya 3");
   });
 });
 

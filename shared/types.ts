@@ -9,12 +9,20 @@ export const DRAW_REVEAL_MS = 6000;
 export const DATE_BUDGET = 20;
 export const DATE_CARD_COUNT = 10;
 export const DATE_REVEAL_MS = 3000;
+export const STORY_STAGES_DEFAULT = 4;
+export const STORY_STAGES_MIN = 2;
+export const STORY_STAGES_MAX = 6;
+export const STORY_ROUND_MS = 60000;
+export const STORY_MAX_CHARS = 240;
+export const STORY_HINT_WORDS_DEFAULT = 3;
+export const STORY_HINT_WORDS_MIN = 2;
+export const STORY_HINT_WORDS_MAX = 3;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 5;
 
 export type Phase = "lobby" | "playing" | "reveal" | "results";
 export type GameMode = "test" | "classic";
-export type GameId = "know-me" | "frekans" | "kim-daha" | "draw" | "date";
+export type GameId = "know-me" | "frekans" | "kim-daha" | "draw" | "date" | "story";
 
 export type Question = {
   id: string;
@@ -117,6 +125,31 @@ export type DateSnapshot = {
   winnerPlayerId: string | null;
 };
 
+export type StorySentence = {
+  authorId: string;
+  text: string;
+};
+
+export type StoryPreview = {
+  ownerId: string;
+  snippet: string | null;
+};
+
+export type StoryItem = {
+  ownerId: string;
+  sentences: StorySentence[];
+};
+
+export type StorySnapshot = {
+  stage: number;
+  total: number;
+  previews: StoryPreview[];
+  results: StoryItem[] | null;
+  submittedPlayerIds: string[];
+  endsAt: number | null;
+  completed: boolean;
+};
+
 export type DrawSnapshot = {
   roundIndex: number | null;
   total: number;
@@ -150,6 +183,9 @@ export type RoomSnapshot = {
   frekansSummary: FrekansSummary | null;
   draw: DrawSnapshot | null;
   date: DateSnapshot | null;
+  story: StorySnapshot | null;
+  storyStages: number;
+  storyWords: number;
 };
 
 export type AnswerPayload = { optionIndex: number } | { text: string };
@@ -170,6 +206,9 @@ export type ClientToServerEvents = {
   "date:bid": (payload: { amount: number }) => void;
   "date:pass": () => void;
   "date:rate": (payload: { score: number }) => void;
+  "story:submit": (payload: { text: string }) => void;
+  "room:set-story-stages": (payload: { stages: number }) => void;
+  "room:set-story-words": (payload: { words: number }) => void;
   "room:leave": () => void;
 };
 

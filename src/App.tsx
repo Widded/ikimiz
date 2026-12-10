@@ -262,6 +262,18 @@ export default function App() {
     socket.emit("date:rate", { score });
   }
 
+  function submitStory(text: string) {
+    socket.emit("story:submit", { text });
+  }
+
+  function setStoryStages(stages: number) {
+    socket.emit("room:set-story-stages", { stages });
+  }
+
+  function setStoryWords(words: number) {
+    socket.emit("room:set-story-words", { words });
+  }
+
   function playAgain() {
     socket.emit("game:again");
   }
@@ -312,6 +324,9 @@ export default function App() {
             onBid={placeBid}
             onPass={passBid}
             onRate={rateDate}
+            onSubmitStory={submitStory}
+            onSetStoryStages={setStoryStages}
+            onSetStoryWords={setStoryWords}
             onSetGame={setGame}
             onSetMode={setGameMode}
             onAgain={playAgain}

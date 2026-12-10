@@ -1,6 +1,14 @@
 import { AVATARS, type AvatarId } from "../shared/avatars";
 import { GameError } from "../shared/errors";
-import type { GameId, GameMode } from "../shared/types";
+import {
+  STORY_HINT_WORDS_MAX,
+  STORY_HINT_WORDS_MIN,
+  STORY_MAX_CHARS,
+  STORY_STAGES_MAX,
+  STORY_STAGES_MIN,
+  type GameId,
+  type GameMode,
+} from "../shared/types";
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
@@ -54,7 +62,8 @@ export function normalizeGameId(raw: unknown): GameId {
     raw !== "frekans" &&
     raw !== "kim-daha" &&
     raw !== "draw" &&
-    raw !== "date"
+    raw !== "date" &&
+    raw !== "story"
   ) {
     throw new GameError("Bu oyun henüz oynanamıyor.");
   }
@@ -81,6 +90,42 @@ export function normalizeScore(raw: unknown): number {
     raw > 10
   ) {
     throw new GameError("Puan 1–10 arasında olmalı.");
+  }
+  return raw;
+}
+
+export function normalizeStoryText(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new GameError("Cümle 1–240 karakter olmalı.");
+  }
+  const cleaned = raw.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
+  const length = Array.from(cleaned).length;
+  if (length < 1 || length > STORY_MAX_CHARS) {
+    throw new GameError("Cümle 1–240 karakter olmalı.");
+  }
+  return cleaned;
+}
+
+export function normalizeStoryStages(raw: unknown): number {
+  if (
+    typeof raw !== "number" ||
+    !Number.isInteger(raw) ||
+    raw < STORY_STAGES_MIN ||
+    raw > STORY_STAGES_MAX
+  ) {
+    throw new GameError("Aşama sayısı 2–6 arasında olmalı.");
+  }
+  return raw;
+}
+
+export function normalizeStoryWords(raw: unknown): number {
+  if (
+    typeof raw !== "number" ||
+    !Number.isInteger(raw) ||
+    raw < STORY_HINT_WORDS_MIN ||
+    raw > STORY_HINT_WORDS_MAX
+  ) {
+    throw new GameError("İpucu 2 veya 3 kelime olmalı.");
   }
   return raw;
 }

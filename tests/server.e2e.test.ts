@@ -118,6 +118,7 @@ describe("Socket.IO sunucusu", () => {
       dateCards: DATE_TEST_CARDS,
       dateBudget: 1,
       dateRevealMs: 20,
+      storyRoundMs: 500,
     });
     await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
     port = (server.httpServer.address() as AddressInfo).port;
@@ -462,6 +463,79 @@ describe("Socket.IO sunucusu", () => {
       [b.joined.playerId]: 9,
     });
     expect(completed.date?.winnerPlayerId).toBe(a.joined.playerId);
+  });
+
+  it("Hikâye Zinciri'nde ayarları, ipucunu ve sonucu yayınlar", async () => {
+    await setupSockets();
+    const A = await client();
+    const B = await client();
+
+    const hostSawTwo = waitForState(A, (s) => s.players.length === 2);
+    const a = await createRoom(A);
+    const b = await joinRoom(B, a.joined.code);
+    await hostSawTwo;
+    await selectGame(A, "story");
+
+    const stagesP = waitForState(A, (s) => s.storyStages === 2);
+    A.emit("room:set-story-stages", { stages: 2 });
+    await stagesP;
+
+    const guestError = waitForError(B);
+    B.emit("room:set-story-stages", { stages: 3 });
+    expect(await guestError).toContain("oda sahibi");
+
+    const wordsP = waitForState(A, (s) => s.storyWords === 2);
+    A.emit("room:set-story-words", { words: 2 });
+    await wordsP;
+
+    const startedP = waitForState(
+      A,
+      (s) => s.phase === "playing" && s.story?.stage === 0,
+    );
+    A.emit("game:start");
+    const started = await startedP;
+    expect(started.story?.total).toBe(2);
+    expect(started.story?.previews).toHaveLength(2);
+
+    const firstP = waitForState(
+      A,
+      (s) => s.story?.submittedPlayerIds.includes(a.joined.playerId) ?? false,
+    );
+    A.emit("story:submit", { text: "Bir sabah deniz kenarında yürüdük" });
+    const first = await firstP;
+    expect(JSON.stringify(first)).not.toContain(
+      "Bir sabah deniz kenarında yürüdük",
+    );
+
+    const secondP = waitForState(A, (s) => s.story?.stage === 1);
+    B.emit("story:submit", { text: "Güneş yeni doğuyordu" });
+    const second = await secondP;
+    expect(second.story?.previews[0]?.snippet).toBe("kenarında yürüdük");
+    expect(second.story?.previews[1]?.snippet).toBe("yeni doğuyordu");
+    expect(second.story?.results).toBeNull();
+    expect(JSON.stringify(second)).not.toContain(
+      "Bir sabah deniz kenarında yürüdük",
+    );
+
+    const finishP = waitForState(A, (s) => s.phase === "results");
+    A.emit("story:submit", { text: "Kuşlar da bize eşlik etti" });
+    B.emit("story:submit", { text: "Sonra kahve içmeye gittik" });
+    const finished = await finishP;
+    expect(finished.story?.completed).toBe(true);
+    expect(finished.story?.results?.[0].sentences).toEqual([
+      {
+        authorId: a.joined.playerId,
+        text: "Bir sabah deniz kenarında yürüdük",
+      },
+      {
+        authorId: b.joined.playerId,
+        text: "Sonra kahve içmeye gittik",
+      },
+    ]);
+    expect(finished.story?.results?.[1].sentences).toEqual([
+      { authorId: b.joined.playerId, text: "Güneş yeni doğuyordu" },
+      { authorId: a.joined.playerId, text: "Kuşlar da bize eşlik etti" },
+    ]);
   });
 
   it("odaya özel sohbeti iki cihaza anlık yayınlar", async () => {

@@ -12,6 +12,14 @@ import {
   REVEAL_DELAY_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
+  STORY_HINT_WORDS_DEFAULT,
+  STORY_HINT_WORDS_MAX,
+  STORY_HINT_WORDS_MIN,
+  STORY_MAX_CHARS,
+  STORY_ROUND_MS,
+  STORY_STAGES_DEFAULT,
+  STORY_STAGES_MAX,
+  STORY_STAGES_MIN,
   TOTAL_ROUNDS,
   type ChatMessage,
   type DateAuctionResult,
@@ -26,6 +34,8 @@ import {
   type Question,
   type Reveal,
   type RoomSnapshot,
+  type StoryItem,
+  type StorySnapshot,
 } from "../shared/types";
 
 type RoomPlayer = {
@@ -71,6 +81,15 @@ type DateState = {
   winnerPlayerId: string | null;
 };
 
+type StoryState = {
+  stage: number;
+  total: number;
+  hintWords: number;
+  stories: StoryItem[];
+  submissions: Record<string, string>;
+  endsAt: number | null;
+};
+
 type Room = {
   code: string;
   hostId: string;
@@ -89,6 +108,9 @@ type Room = {
   frekansHistory: FrekansRoundResult[];
   draw: DrawState | null;
   date: DateState | null;
+  story: StoryState | null;
+  storyStages: number;
+  storyWords: number;
   emptySince: number | null;
 };
 
@@ -112,6 +134,7 @@ export type RoomEngineOptions = {
   dateCards?: readonly DateCard[];
   dateBudget?: number;
   dateRevealMs?: number;
+  storyRoundMs?: number;
 };
 
 const EMPTY_ROOM_MS = 5 * 60 * 1000;
@@ -132,6 +155,7 @@ export class RoomEngine {
   private readonly drawRevealMs: number;
   private readonly dateBudget: number;
   private readonly dateRevealMs: number;
+  private readonly storyRoundMs: number;
   private readonly onAutoAdvance?: (code: string) => void;
 
   constructor(questions: readonly Question[], options: RoomEngineOptions = {}) {
@@ -147,6 +171,7 @@ export class RoomEngine {
     this.drawRevealMs = options.drawRevealMs ?? DRAW_REVEAL_MS;
     this.dateBudget = options.dateBudget ?? DATE_BUDGET;
     this.dateRevealMs = options.dateRevealMs ?? DATE_REVEAL_MS;
+    this.storyRoundMs = options.storyRoundMs ?? STORY_ROUND_MS;
     this.onAutoAdvance = options.onAutoAdvance;
   }
 
@@ -171,6 +196,9 @@ export class RoomEngine {
       frekansHistory: [],
       draw: null,
       date: null,
+      story: null,
+      storyStages: STORY_STAGES_DEFAULT,
+      storyWords: STORY_HINT_WORDS_DEFAULT,
       emptySince: null,
     };
     this.rooms.set(code, room);
@@ -382,6 +410,7 @@ export class RoomEngine {
     room.frekansHistory = [];
     room.draw = null;
     room.date = null;
+    room.story = null;
     for (const player of room.players) {
       player.score = 0;
     }
@@ -446,6 +475,7 @@ export class RoomEngine {
     room.frekansHistory = [];
     room.draw = null;
     room.date = null;
+    room.story = null;
     room.questions = [];
     room.subjectId = null;
     room.answers = {};
@@ -543,6 +573,9 @@ export class RoomEngine {
             }
           : null,
       date: this.getDateSnapshot(room),
+      story: this.getStorySnapshot(room),
+      storyStages: room.storyStages,
+      storyWords: room.storyWords,
     };
   }
 
@@ -572,8 +605,14 @@ export class RoomEngine {
     }
     room.emptySince = null;
 
+    room.story = null;
     if (game === "date") {
       this.beginDateGame(room);
+      return;
+    }
+
+    if (game === "story") {
+      this.beginStoryGame(room);
       return;
     }
 
@@ -965,6 +1004,198 @@ export class RoomEngine {
       ratingsSubmitted: [...date.ratingsSubmitted],
       ratings: date.stage === "completed" ? { ...date.ratings } : null,
       winnerPlayerId: date.winnerPlayerId,
+    };
+  }
+
+  setStoryStages(
+    code: string,
+    playerId: string,
+    stages: number,
+  ): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.hostId !== playerId) {
+      throw new GameError("Aşama sayısını yalnızca oda sahibi seçebilir.");
+    }
+    if (room.selectedGame !== "story") {
+      throw new GameError("Bu oyunda aşama ayarı yok.");
+    }
+    if (room.phase !== "lobby" && room.phase !== "results") {
+      throw new GameError("Aşama sayısı şu an değiştirilemez.");
+    }
+    if (
+      !Number.isInteger(stages) ||
+      stages < STORY_STAGES_MIN ||
+      stages > STORY_STAGES_MAX
+    ) {
+      throw new GameError("Aşama sayısı 2–6 arasında olmalı.");
+    }
+    room.storyStages = stages;
+    return this.getSnapshot(code)!;
+  }
+
+  setStoryWords(code: string, playerId: string, words: number): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.hostId !== playerId) {
+      throw new GameError("İpucu kelime sayısını yalnızca oda sahibi seçebilir.");
+    }
+    if (room.selectedGame !== "story") {
+      throw new GameError("Bu oyunda ipucu ayarı yok.");
+    }
+    if (room.phase !== "lobby" && room.phase !== "results") {
+      throw new GameError("İpucu sayısı şu an değiştirilemez.");
+    }
+    if (
+      !Number.isInteger(words) ||
+      words < STORY_HINT_WORDS_MIN ||
+      words > STORY_HINT_WORDS_MAX
+    ) {
+      throw new GameError("İpucu 2 veya 3 kelime olmalı.");
+    }
+    room.storyWords = words;
+    return this.getSnapshot(code)!;
+  }
+
+  submitStory(code: string, playerId: string, text: string): RoomSnapshot {
+    const room = this.requireRoom(code);
+    this.requirePlayer(room, playerId);
+    if (room.selectedGame !== "story" || !room.story) {
+      throw new GameError("Bu oyunda hikâye yok.");
+    }
+    if (room.phase !== "playing") {
+      throw new GameError("Şu an cümle gönderilemez.");
+    }
+    const story = room.story;
+    if (story.stage >= story.total) {
+      throw new GameError("Hikâye tamamlandı.");
+    }
+    if (story.submissions[playerId] !== undefined) {
+      throw new GameError("Cümleni zaten gönderdin 💌");
+    }
+    if (typeof text !== "string") {
+      throw new GameError("Cümle 1–240 karakter olmalı.");
+    }
+    const clean = text.trim();
+    const length = Array.from(clean).length;
+    if (length < 1 || length > STORY_MAX_CHARS) {
+      throw new GameError("Cümle 1–240 karakter olmalı.");
+    }
+
+    story.submissions[playerId] = clean;
+    if (Object.keys(story.submissions).length >= 2) {
+      this.finalizeStoryStage(code, room);
+    }
+    return this.getSnapshot(code)!;
+  }
+
+  private beginStoryGame(room: Room): void {
+    const [first, second] = room.players;
+    if (!first || !second) {
+      throw new GameError("Bu oyun için iki oyuncu gerekli.");
+    }
+    room.questions = [];
+    room.reveal = null;
+    room.answers = {};
+    room.frekansHistory = [];
+    room.draw = null;
+    room.date = null;
+    room.subjectId = null;
+    room.roundEndsAt = null;
+    room.story = {
+      stage: 0,
+      total: room.storyStages,
+      hintWords: room.storyWords,
+      stories: [
+        { ownerId: first.id, sentences: [] },
+        { ownerId: second.id, sentences: [] },
+      ],
+      submissions: {},
+      endsAt: this.now() + this.storyRoundMs,
+    };
+    room.phase = "playing";
+    room.roundIndex = 0;
+    room.roundEndsAt = room.story.endsAt;
+    this.scheduleStoryEnd(room.code, room);
+  }
+
+  private finalizeStoryStage(code: string, room: Room): void {
+    const story = room.story;
+    if (!story) return;
+    this.clearTimer(code);
+    room.players.forEach((player, index) => {
+      const storyIndex = (story.stage + index) % story.stories.length;
+      const text = story.submissions[player.id] ?? "…";
+      story.stories[storyIndex].sentences.push({ authorId: player.id, text });
+    });
+    story.submissions = {};
+    story.stage += 1;
+    room.roundIndex = story.stage;
+
+    if (story.stage >= story.total) {
+      story.endsAt = null;
+      room.roundEndsAt = null;
+      room.phase = "results";
+      return;
+    }
+
+    story.endsAt = this.now() + this.storyRoundMs;
+    room.roundEndsAt = story.endsAt;
+    room.phase = "playing";
+    this.scheduleStoryEnd(code, room);
+  }
+
+  private scheduleStoryEnd(code: string, room: Room): void {
+    this.clearTimer(code);
+    const story = room.story;
+    if (!story || story.endsAt === null) return;
+    const delay = Math.max(0, story.endsAt - this.now());
+    const timer = setTimeout(() => {
+      this.timers.delete(code);
+      const current = this.rooms.get(code);
+      if (
+        !current ||
+        current.phase !== "playing" ||
+        current.selectedGame !== "story" ||
+        !current.story
+      ) {
+        return;
+      }
+      this.finalizeStoryStage(code, current);
+      this.onAutoAdvance?.(code);
+    }, delay);
+    timer.unref?.();
+    this.timers.set(code, timer);
+  }
+
+  private tailWords(text: string, count: number): string {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    return words.slice(-count).join(" ");
+  }
+
+  private getStorySnapshot(room: Room): StorySnapshot | null {
+    const story = room.story;
+    if (room.selectedGame !== "story" || !story) return null;
+    const completed = story.stage >= story.total;
+    return {
+      stage: story.stage,
+      total: story.total,
+      previews: story.stories.map((item) => {
+        const last = item.sentences[item.sentences.length - 1];
+        return {
+          ownerId: item.ownerId,
+          snippet: last ? this.tailWords(last.text, story.hintWords) : null,
+        };
+      }),
+      results: completed
+        ? story.stories.map((item) => ({
+            ownerId: item.ownerId,
+            sentences: item.sentences.map((sentence) => ({ ...sentence })),
+          }))
+        : null,
+      submittedPlayerIds: Object.keys(story.submissions),
+      endsAt: story.endsAt,
+      completed,
     };
   }
 
