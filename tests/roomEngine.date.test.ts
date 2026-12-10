@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DATE_CARDS } from "../server/dateCards";
 import { QUESTIONS } from "../server/questions";
 import { RoomEngine, type SessionInfo } from "../server/roomEngine";
 import type { DateCard } from "../shared/types";
@@ -19,9 +20,9 @@ let engine: RoomEngine;
 let a: SessionInfo;
 let b: SessionInfo;
 
-function setup(budget = 3) {
+function setup(budget = 3, cards: readonly DateCard[] = TEST_CARDS) {
   engine = new RoomEngine(QUESTIONS, {
-    dateCards: TEST_CARDS,
+    dateCards: cards,
     dateBudget: budget,
     dateRevealMs: 500,
   });
@@ -194,6 +195,79 @@ describe("20 TL'ye Randevu motoru", () => {
       [b.playerId]: 0,
     });
     expect(finished.date?.card).toBeNull();
+  });
+
+  it("60 kartlık katalogdan 10 kartı ikişer kategoriyle dağıtır", () => {
+    setup(20, DATE_CARDS);
+
+    for (let round = 0; round < 10; round += 1) {
+      const current = state();
+      const openerId = current.date!.turnPlayerId!;
+      const otherId = openerId === a.playerId ? b.playerId : a.playerId;
+      engine.submitBid(a.code, openerId, 1);
+      engine.passBid(a.code, otherId);
+      vi.advanceTimersByTime(500);
+    }
+
+    const finished = state();
+    expect(finished.phase).toBe("results");
+    expect(finished.date?.stage).toBe("rating");
+    const cards = [
+      ...(finished.date?.collections[a.playerId] ?? []),
+      ...(finished.date?.collections[b.playerId] ?? []),
+    ];
+    expect(cards).toHaveLength(10);
+    expect(new Set(cards.map((card) => card.id)).size).toBe(10);
+    for (const category of CATEGORIES) {
+      expect(cards.filter((card) => card.category === category)).toHaveLength(2);
+    }
+  });
+
+  it("bir oyuncunun bütçesi bitse de diğeri oynamaya devam eder", () => {
+    setup(2);
+    engine.submitBid(a.code, a.playerId, 1);
+    engine.submitBid(a.code, b.playerId, 2);
+    engine.passBid(a.code, a.playerId);
+    vi.advanceTimersByTime(500);
+
+    let current = state();
+    expect(current.phase).toBe("playing");
+    expect(current.date?.budgets).toEqual({
+      [a.playerId]: 2,
+      [b.playerId]: 0,
+    });
+
+    engine.passBid(a.code, b.playerId);
+    engine.submitBid(a.code, a.playerId, 1);
+    expect(state().date?.lastResult?.winnerPlayerId).toBe(a.playerId);
+    vi.advanceTimersByTime(500);
+
+    current = state();
+    expect(current.phase).toBe("playing");
+    expect(current.date?.budgets).toEqual({
+      [a.playerId]: 1,
+      [b.playerId]: 0,
+    });
+
+    engine.submitBid(a.code, a.playerId, 1);
+    engine.passBid(a.code, b.playerId);
+    vi.advanceTimersByTime(500);
+
+    const finished = state();
+    expect(finished.phase).toBe("results");
+    expect(finished.date?.stage).toBe("rating");
+  });
+
+  it("açık artırma sırasında yeniden bağlanma durumu korur", () => {
+    engine.submitBid(a.code, a.playerId, 1);
+    const rejoined = engine.rejoinRoom(a.code, b.token);
+    expect(rejoined.state.date?.currentBid).toBe(1);
+    expect(rejoined.state.date?.turnPlayerId).toBe(b.playerId);
+    expect(rejoined.state.date?.budgets).toEqual({
+      [a.playerId]: 3,
+      [b.playerId]: 3,
+    });
+    expect(rejoined.state.date?.card?.id).toBe(state().date?.card?.id);
   });
 
   it("oyuncu ayrılınca date durumu sıfırlanır", () => {

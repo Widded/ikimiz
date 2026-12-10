@@ -241,33 +241,34 @@ export function DateGame({
               {myTurn ? (
                 <>
                   <div className="date-bid-actions">
-                    {currentBid === 0 ? (
-                      <button
-                        type="button"
-                        className="date-bid-button date-bid-button--open"
-                        onClick={() => onBid(1)}
-                        disabled={!online || myBudget < 1}
-                      >
-                        <strong>1 TL ile aç</strong>
-                        <span>İlk teklif</span>
-                      </button>
-                    ) : (
-                      [1, 2, 3].map((step) => {
-                        const amount = currentBid + step;
-                        return (
-                          <button
-                            key={step}
-                            type="button"
-                            className="date-bid-button"
-                            onClick={() => onBid(amount)}
-                            disabled={!online || amount > myBudget}
-                          >
-                            <strong>+{step}</strong>
-                            <span>{amount} TL</span>
-                          </button>
-                        );
-                      })
-                    )}
+                    {myBudget > 0 &&
+                      (currentBid === 0 ? (
+                        <button
+                          type="button"
+                          className="date-bid-button date-bid-button--open"
+                          onClick={() => onBid(1)}
+                          disabled={!online || myBudget < 1}
+                        >
+                          <strong>1 TL ile aç</strong>
+                          <span>İlk teklif</span>
+                        </button>
+                      ) : (
+                        [1, 2, 3].map((step) => {
+                          const amount = currentBid + step;
+                          return (
+                            <button
+                              key={step}
+                              type="button"
+                              className="date-bid-button"
+                              onClick={() => onBid(amount)}
+                              disabled={!online || amount > myBudget}
+                            >
+                              <strong>+{step}</strong>
+                              <span>{amount} TL</span>
+                            </button>
+                          );
+                        })
+                      ))}
                     <button
                       type="button"
                       className="btn btn--ghost date-pass"
